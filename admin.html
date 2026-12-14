@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1311">
+<title>B.E.S.T 풋살 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#0E1311;--bg2:#0B0F0D;--card:#161D19;--card2:#1B231F;--line:#252D29;--line2:#343E39;--text:#EDF1EC;--sub:#C8D0CA;--muted:#A9B3AC;--faint:#5F6A64;--lime:#D4FF3A;--orange:#FF8A4C;--orangeBg:#2A1A12;--orangeLine:#5A3420;--num:'Barlow Condensed',sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg2);color:var(--text);font-family:'IBM Plex Sans KR',sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select{font-family:inherit;font-size:16px}
+button{cursor:pointer}
+.app{max-width:720px;min-height:100vh;margin:0 auto;background:var(--bg);padding-bottom:40px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 16px 8px}
+.logo{font-family:var(--num);font-weight:800;font-size:24px;color:var(--lime);font-style:italic}
+.logo small{font-family:'IBM Plex Sans KR',sans-serif;font-style:normal;font-size:13px;color:var(--muted);margin-left:8px;font-weight:600}
+.back{color:var(--sub);font-size:13px;text-decoration:none;border:1px solid var(--line2);border-radius:10px;padding:8px 12px}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.tab{height:44px;border-radius:10px;border:0;background:transparent;color:var(--muted);font-size:14px;font-weight:600}
+.tab.on{background:var(--lime);color:var(--bg)}
+main{padding:14px 12px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.small{font-size:13px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+input,select{height:44px;border-radius:10px;border:1px solid var(--line2);background:#101613;color:var(--text);padding:0 10px;width:100%}
+.btn{height:44px;border-radius:12px;border:0;background:var(--lime);color:var(--bg);font-weight:700;font-size:15px;padding:0 14px}
+.btn.ghost{background:#1D2521;color:var(--text);border:1px solid var(--line2)}
+.btn.warn{background:var(--orangeBg);color:var(--orange);border:1px solid var(--orangeLine)}
+.btn:disabled{opacity:.45}
+.pill{font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.pill.lime{background:var(--lime);color:var(--bg)}.pill.gray{background:#26302B;color:var(--sub)}.pill.orange{background:var(--orangeBg);color:var(--orange);border:1px solid var(--orangeLine)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:14px;font-weight:600;padding:6px 10px}
+.chip.in{border-color:var(--lime);color:var(--lime)}
+.chip.sel{background:var(--lime);color:var(--bg);border-color:var(--lime)}
+.chip.dim{color:var(--faint)}
+.team{background:var(--card2);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.team h3{margin:0;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.score{font-family:var(--num);font-weight:800;font-size:44px;line-height:1}
+.qs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.q{height:44px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--sub);font-family:var(--num);font-size:20px;font-weight:700}
+.q.on{background:var(--lime);color:var(--bg);border-color:var(--lime)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px}
+.scroll{overflow-x:auto}
+.tier{font-family:var(--num);font-weight:800;font-size:20px}
+.list{display:flex;flex-direction:column;gap:6px}
+.item{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card2);border-radius:12px;padding:10px 12px}
+.seg{display:flex;gap:4px}
+.seg button{width:34px;height:34px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--sub);font-weight:700}
+.seg button.on{background:var(--lime);color:var(--bg);border-color:var(--lime)}
+.hint{background:#1F2A16;color:var(--lime);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:14px;font-weight:600;padding:12px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <span class="logo">B.E.S.T<small>관리</small></span>
+    <a class="back" href="./">회원 화면</a>
+  </header>
+  <nav class="tabs hidden" id="tabs">
+    <button class="tab on" data-t="match">경기</button>
+    <button class="tab" data-t="record">기록</button>
+    <button class="tab" data-t="pay">매치비</button>
+    <button class="tab" data-t="member">회원</button>
+    <button class="tab" data-t="tier">티어</button>
+  </nav>
+  <main id="main"><p class="small">불러오는 중…</p></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const SUPABASE_URL = 'https://yfzdlrxdejdurirgivfy.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_dKyl1qglTTKavrX67H7Bqg_E0LUv_S0';
+const VENUES = ['호매실 HM풋살파크', '서수원 팩토리 풋살파크'];
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'best-futsal-auth' } });
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const S = { tab: 'match', members: [], matches: [], matchId: null, quarter: 1, scorer: null, armed: null };
+
+let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2200); }
+const todayKST = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+function addDays(ds, n) { const [y, m, d] = ds.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.toISOString().slice(0, 10); }
+function wd(ds) { const [y, m, d] = ds.split('-').map(Number); return WEEK[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; }
+function fmt(ds) { const [, m, d] = ds.split('-'); return `${+m}.${+d}(${wd(ds)})`; }
+const deadlineOf = (ds) => `${ds}T19:00:00+09:00`;
+const nameOf = (id) => S.members.find((m) => m.id === id)?.name || '?';
+const match = () => S.matches.find((m) => m.id === S.matchId);
+// 두 번 눌러야 실행되는 버튼 (실수 방지)
+function armed(key) { if (S.armed === key) { S.armed = null; return true; } S.armed = key; toast('한 번 더 누르면 실행돼요'); setTimeout(() => { if (S.armed === key) S.armed = null; }, 3000); return false; }
+async function run(p, okMsg) { const { error, data } = await p; if (error) { toast(error.message || '실패했어요'); throw error; } if (okMsg) toast(okMsg); return data; }
+
+async function loadBase() {
+  const [{ data: mem }, { data: mts }] = await Promise.all([
+    sb.from('members').select('id, code, name, status, is_admin, user_id').order('name'),
+    sb.from('matches').select('*').order('match_date', { ascending: false }).limit(20),
+  ]);
+  S.members = mem || []; S.matches = mts || [];
+  if (!S.matchId || !match()) {
+    const today = todayKST();
+    const up = [...S.matches].reverse().find((m) => m.match_date >= today && m.status !== 'canceled');
+    S.matchId = (up || S.matches[0])?.id ?? null;
+  }
+}
+function matchSelect() {
+  if (!S.matches.length) return '<p class="small">등록된 경기가 없어요</p>';
+  return `<select id="matchSel">${S.matches.map((m) => `<option value="${m.id}" ${m.id === S.matchId ? 'selected' : ''}>${fmt(m.match_date)} ${esc(m.venue)}${m.status === 'canceled' ? ' (취소)' : m.status === 'open' ? ' · 투표 중' : ' · 마감'}</option>`).join('')}</select>`;
+}
+document.addEventListener('change', (e) => { if (e.target.id === 'matchSel') { S.matchId = +e.target.value; S.scorer = null; render(); } });
+
+// ================= 경기 탭 =================
+async function renderMatchTab() {
+  const m = match();
+  let html = `<div class="card"><div class="row"><h2>경기 선택</h2><button class="btn ghost" id="newToggle">+ 새 경기</button></div>${matchSelect()}</div>`;
+  const last = S.matches.find((x) => x.status !== 'canceled');
+  let nd = todayKST(); { let i = 0; while (wd(nd) !== '화' && i < 7) { nd = addDays(nd, 1); i++; } }
+  if (last && last.match_date >= nd) nd = addDays(last.match_date, 7);
+  html += `<div class="card hidden" id="newCard"><h2>새 경기 만들기</h2>
+    <div class="grid2"><label class="f">날짜<input type="date" id="nDate" value="${nd}"></label><label class="f">시작 시간<input type="time" id="nTime" value="${last?.start_time?.slice(0, 5) || ''}"></label></div>
+    <label class="f">구장<select id="nVenue">${VENUES.map((v) => `<option>${v}</option>`).join('')}</select></label>
+    <div class="grid2"><label class="f">정원<input type="number" id="nCap" value="12"></label><label class="f">매치비<input type="number" id="nFee" value="10000" step="1000"></label></div>
+    <p class="small">투표는 경기 당일 19:00에 자동 마감되고, 그때 매치비와 팀이 자동으로 만들어져요.</p>
+    <button class="btn" id="nSave">경기 만들기</button></div>`;
+  if (!m) { $('main').innerHTML = html; return; }
+
+  const [{ data: att }, { data: teams }] = await Promise.all([
+    sb.from('attendances').select('member_id, response, responded_at').eq('match_id', m.id).order('responded_at'),
+    sb.from('match_teams').select('member_id, team').eq('match_id', m.id),
+  ]);
+  const ins = (att || []).filter((a) => a.response === 'in');
+  const outs = (att || []).filter((a) => a.response === 'out');
+  const answered = new Set((att || []).map((a) => a.member_id));
+  const none = S.members.filter((x) => x.status === 'active' && !answered.has(x.id));
+  const pill = m.status === 'open' ? '<span class="pill lime">투표 중</span>' : m.status === 'canceled' ? '<span class="pill orange">취소</span>' : '<span class="pill gray">마감</span>';
+
+  html += `<div class="card"><div class="row"><h2>${fmt(m.match_date)} 경기 ${pill}</h2></div>
+    <div class="grid2"><label class="f">날짜<input type="date" id="eDate" value="${m.match_date}"></label><label class="f">시작 시간<input type="time" id="eTime" value="${m.start_time ? m.start_time.slice(0, 5) : ''}"></label></div>
+    <label class="f">구장<select id="eVenue">${[...new Set([...VENUES, m.venue])].map((v) => `<option ${v === m.venue ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+    <div class="grid2"><label class="f">정원<input type="number" id="eCap" value="${m.capacity}"></label><label class="f">매치비<input type="number" id="eFee" value="${m.fee}" step="1000"></label></div>
+    <div class="grid2"><button class="btn" id="eSave">저장</button><button class="btn ghost" id="eWed">수요일 서수원으로 변경</button></div>
+    <div class="grid2"><button class="btn ghost" id="eClose" ${m.status !== 'open' ? 'disabled' : ''}>지금 마감</button><button class="btn warn" id="eCancel" ${m.status === 'canceled' ? 'disabled' : ''}>경기 취소</button></div>
+  </div>`;
+
+  html += `<div class="card"><div class="row"><h2>투표 현황</h2><span class="small">참석 ${ins.length} · 불참 ${outs.length} · 미응답 ${none.length}</span></div>
+    <span class="small">참석 (응답 순서, 정원 ${m.capacity}명 넘으면 대기) · 이름을 누르면 불참으로 바꿔요</span>
+    <div class="chips">${ins.map((a, i) => `<button class="chip in" data-set="out" data-id="${a.member_id}">${i >= m.capacity ? '대기 ' : ''}${esc(nameOf(a.member_id))}</button>`).join('') || '<span class="small">없음</span>'}</div>
+    <span class="small">불참 · 누르면 참석으로</span>
+    <div class="chips">${outs.map((a) => `<button class="chip" data-set="in" data-id="${a.member_id}">${esc(nameOf(a.member_id))}</button>`).join('') || '<span class="small">없음</span>'}</div>
+    <div class="row"><span class="small">미응답 · 누르면 참석으로</span><button class="btn ghost" id="copyNone" style="height:36px;font-size:13px">미응답자 멘션 복사</button></div>
+    <div class="chips">${none.map((x) => `<button class="chip dim" data-set="in" data-id="${x.id}">${esc(x.name)}</button>`).join('') || '<span class="small">없음</span>'}</div>
+  </div>`;
+
+  const tA = (teams || []).filter((t) => t.team === 'A'), tB = (teams || []).filter((t) => t.team === 'B');
+  const col = (t, list) => `<div class="team"><h3>${t}팀 · ${list.length}명 <span class="pill ${m.bib_team === t ? 'orange' : 'gray'}">${m.bib_team === t ? '조끼' : '조끼 없음'}</span></h3>
+    <div class="chips">${list.map((x) => `<button class="chip" data-move="${x.member_id}" data-to="${t === 'A' ? 'B' : 'A'}">${esc(nameOf(x.member_id))}</button>`).join('')}</div></div>`;
+  html += `<div class="card"><div class="row"><h2>팀 편성</h2><span class="small">${teams?.length ? '이름을 누르면 반대 팀으로 이동' : '19시 마감 때 자동으로 짜여요'}</span></div>
+    ${teams?.length ? `<div class="grid2">${col('A', tA)}${col('B', tB)}</div>` : ''}
+    <div class="grid2"><button class="btn" id="tBuild">${teams?.length ? '다시 섞기' : '지금 팀 짜기'}</button><button class="btn ghost" id="tBib" ${teams?.length ? '' : 'disabled'}>조끼 팀 바꾸기</button></div></div>`;
+  $('main').innerHTML = html;
+  S.noneNames = none.map((x) => x.name);
+}
+$('main').addEventListener('click', async (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  const m = match();
+  try {
+    if (t.id === 'newToggle') $('newCard').classList.toggle('hidden');
+    if (t.id === 'nSave') {
+      const ds = $('nDate').value; if (!ds) return toast('날짜를 골라주세요');
+      const row = await run(sb.from('matches').insert({ match_date: ds, start_time: $('nTime').value || null, venue: $('nVenue').value, capacity: +$('nCap').value || 12, fee: +$('nFee').value || 10000, vote_deadline: deadlineOf(ds) }).select().single(), '경기를 만들었어요');
+      S.matchId = row.id; await loadBase(); render();
+    }
+    if (t.id === 'eSave') {
+      const ds = $('eDate').value;
+      await run(sb.from('matches').update({ match_date: ds, start_time: $('eTime').value || null, venue: $('eVenue').value, capacity: +$('eCap').value, fee: +$('eFee').value, vote_deadline: deadlineOf(ds) }).eq('id', m.id), '저장했어요');
+      await loadBase(); render();
+    }
+    if (t.id === 'eWed') {
+      if (!armed('wed')) return;
+      let ds = m.match_date; if (wd(ds) === '화') ds = addDays(ds, 1);
+      await run(sb.from('matches').update({ match_date: ds, venue: VENUES[1], vote_deadline: deadlineOf(ds), status: 'open' }).eq('id', m.id), '수요일 서수원으로 바꿨어요. 단톡에 다시 투표 공지해주세요');
+      await loadBase(); render();
+    }
+    if (t.id === 'eClose') { if (!armed('close')) return; const n = await run(sb.rpc('close_match', { p_match: m.id })); toast(`마감했어요 · 매치비 ${n}건 생성, 팀 편성 완료`); await loadBase(); render(); }
+    if (t.id === 'eCancel') { if (!armed('cancel')) return; await run(sb.from('matches').update({ status: 'canceled' }).eq('id', m.id), '경기를 취소했어요'); await loadBase(); render(); }
+    if (t.dataset.set) {
+      await run(sb.from('attendances').upsert({ match_id: m.id, member_id: t.dataset.id, response: t.dataset.set, responded_at: new Date().toISOString() }, { onConflict: 'match_id,member_id' }));
+      render();
+    }
+    if (t.id === 'copyNone') { const txt = (S.noneNames || []).map((n) => '@' + n).join(' ') + ' 이번 주 풋살 투표 부탁해요!'; try { await navigator.clipboard.writeText(txt); toast('복사했어요'); } catch { toast(txt); } }
+    if (t.id === 'tBuild') { if (!armed('build')) return; await run(sb.rpc('build_teams', { p_match: m.id }), '팀을 새로 짰어요'); await loadBase(); render(); }
+    if (t.id === 'tBib') { await run(sb.from('matches').update({ bib_team: m.bib_team === 'A' ? 'B' : 'A' }).eq('id', m.id), '조끼 팀을 바꿨어요'); await loadBase(); render(); }
+    if (t.dataset.move) { await run(sb.from('match_teams').update({ team: t.dataset.to }).eq('match_id', m.id).eq('member_id', t.dataset.move)); render(); }
+
+    // 기록 탭
+    if (t.dataset.q) { S.quarter = +t.dataset.q; S.scorer = null; render(); }
+    if (t.dataset.scorer) { S.scorer = { id: t.dataset.scorer, team: t.dataset.team }; render(); }
+    if (t.dataset.assist !== undefined) {
+      await run(sb.from('match_events').insert({ match_id: m.id, quarter: S.quarter, team: S.scorer.team, scorer_id: S.scorer.id || null, assist_id: t.dataset.assist || null }), '기록했어요');
+      S.scorer = null; render();
+    }
+    if (t.id === 'cancelScorer') { S.scorer = null; render(); }
+    if (t.dataset.og) { S.scorer = { id: '', team: t.dataset.og }; render(); }
+    if (t.dataset.delev) { if (!armed('del' + t.dataset.delev)) return; await run(sb.from('match_events').delete().eq('id', +t.dataset.delev), '삭제했어요'); render(); }
+
+    // 매치비 탭
+    if (t.dataset.pay) {
+      const [mid, mem, cur] = t.dataset.pay.split('|');
+      const next = cur === 'paid' ? 'unpaid' : 'paid';
+      await run(sb.from('payments').update({ status: next, confirmed_at: next === 'paid' ? new Date().toISOString() : null }).eq('match_id', +mid).eq('member_id', mem), next === 'paid' ? '입금 확인했어요' : '미입금으로 되돌렸어요');
+      render();
+    }
+
+    // 회원 탭
+    if (t.id === 'addMem') {
+      const name = $('newName').value.trim(); if (!name) return toast('이름을 입력해주세요');
+      const max = Math.max(0, ...S.members.map((x) => parseInt(String(x.code).replace(/\D/g, ''), 10) || 0));
+      await run(sb.from('members').insert({ code: 'B' + String(max + 1).padStart(2, '0'), name }), `${name}님을 추가했어요`);
+      await loadBase(); render();
+    }
+    if (t.dataset.base) { const [id, v] = t.dataset.base.split('|'); await run(sb.from('member_ratings').upsert({ member_id: id, base: +v })); render(); }
+    if (t.dataset.reset) { if (!armed('reset' + t.dataset.reset)) return; await run(sb.rpc('reset_pin', { p_member: t.dataset.reset }), 'PIN을 초기화했어요. 처음 등록 화면에서 새로 만들면 돼요'); render(); }
+    if (t.dataset.admin) { const [id, v] = t.dataset.admin.split('|'); if (!armed('adm' + id)) return; await run(sb.from('members').update({ is_admin: v === '1' }).eq('id', id), v === '1' ? '관리자로 지정했어요' : '관리자에서 뺐어요'); await loadBase(); render(); }
+  } catch (err) { console.error(err); }
+});
+document.addEventListener('change', async (e) => {
+  if (e.target.dataset.status) {
+    const { error } = await sb.from('members').update({ status: e.target.value }).eq('id', e.target.dataset.status);
+    toast(error ? '저장하지 못했어요' : '상태를 바꿨어요'); await loadBase();
+  }
+});
+
+// ================= 기록 탭 =================
+async function renderRecordTab() {
+  const m = match();
+  let html = `<div class="card"><h2>경기 선택</h2>${matchSelect()}</div>`;
+  if (!m) { $('main').innerHTML = html; return; }
+  const [{ data: teams }, { data: ev }] = await Promise.all([
+    sb.from('match_teams').select('member_id, team').eq('match_id', m.id),
+    sb.from('match_events').select('*').eq('match_id', m.id).order('created_at'),
+  ]);
+  if (!teams?.length) { $('main').innerHTML = html + '<div class="card"><p class="small">팀이 아직 없어요. 경기 탭에서 팀을 먼저 짜주세요.</p></div>'; return; }
+  const events = ev || [];
+  const tot = (t, q) => events.filter((x) => x.team === t && (!q || x.quarter === q)).length;
+  html += `<div class="card"><div class="row" style="justify-content:center;gap:22px">
+      <span class="small">A팀${m.bib_team === 'A' ? ' · 조끼' : ''}</span><span class="score">${tot('A')}</span><span class="score" style="color:var(--faint)">:</span><span class="score">${tot('B')}</span><span class="small">B팀${m.bib_team === 'B' ? ' · 조끼' : ''}</span></div>
+    <div class="qs">${[1, 2, 3, 4, 5, 6].map((q) => `<button class="q ${S.quarter === q ? 'on' : ''}" data-q="${q}">Q${q}</button>`).join('')}</div>
+    <div class="qs">${[1, 2, 3, 4, 5, 6].map((q) => `<span class="small" style="text-align:center">${tot('A', q)}:${tot('B', q)}</span>`).join('')}</div></div>`;
+
+  const team = (t) => teams.filter((x) => x.team === t).map((x) => x.member_id).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  if (!S.scorer) {
+    html += `<div class="card"><div class="hint">Q${S.quarter} · 골 넣은 사람을 누르세요</div><div class="grid2">${['A', 'B'].map((t) => `<div class="team"><h3>${t}팀</h3><div class="chips">${team(t).map((id) => `<button class="chip" data-scorer="${id}" data-team="${t}">${esc(nameOf(id))}</button>`).join('')}<button class="chip dim" data-og="${t}">기타 득점</button></div></div>`).join('')}</div></div>`;
+  } else {
+    const mates = team(S.scorer.team).filter((id) => id !== S.scorer.id);
+    html += `<div class="card"><div class="hint">Q${S.quarter} · ${S.scorer.id ? esc(nameOf(S.scorer.id)) : S.scorer.team + '팀 기타'} 골! 어시스트는?</div>
+      <div class="chips">${mates.map((id) => `<button class="chip" data-assist="${id}">${esc(nameOf(id))}</button>`).join('')}<button class="chip sel" data-assist="">어시스트 없음</button></div>
+      <button class="btn ghost" id="cancelScorer">취소</button></div>`;
+  }
+  const qev = events.filter((x) => x.quarter === S.quarter).reverse();
+  html += `<div class="card"><h2>Q${S.quarter} 기록</h2><div class="list">${qev.map((x) => `<div class="item"><span>${x.team}팀 · <b>${x.scorer_id ? esc(nameOf(x.scorer_id)) : '기타'}</b>${x.assist_id ? ` <span class="small">(어시 ${esc(nameOf(x.assist_id))})</span>` : ''}</span><button class="btn ghost" style="height:34px;font-size:13px" data-delev="${x.id}">삭제</button></div>`).join('') || '<span class="small">아직 기록이 없어요</span>'}</div></div>`;
+
+  const st = {};
+  events.forEach((x) => { if (x.scorer_id) (st[x.scorer_id] ??= { g: 0, a: 0 }).g++; if (x.assist_id) (st[x.assist_id] ??= { g: 0, a: 0 }).a++; });
+  const rows = Object.entries(st).sort((a, b) => (b[1].g * 2 + b[1].a) - (a[1].g * 2 + a[1].a));
+  html += `<div class="card"><h2>오늘 공격포인트</h2><table><tr><th>이름</th><th>골</th><th>어시</th></tr>${rows.map(([id, v]) => `<tr><td>${esc(nameOf(id))}</td><td>${v.g}</td><td>${v.a}</td></tr>`).join('') || '<tr><td colspan="3" class="small">없음</td></tr>'}</table></div>`;
+  $('main').innerHTML = html;
+}
+
+// ================= 매치비 탭 =================
+async function renderPayTab() {
+  const m = match();
+  let html = `<div class="card"><h2>경기 선택</h2>${matchSelect()}</div>`;
+  const { data: all } = await sb.from('payments').select('match_id, member_id, amount, status, reported_at, matches(match_date)');
+  const pays = all || [];
+  if (m) {
+    const mine = pays.filter((p) => p.match_id === m.id).sort((a, b) => ({ pending: 0, unpaid: 1, paid: 2 }[a.status] - { pending: 0, unpaid: 1, paid: 2 }[b.status]));
+    const paid = mine.filter((p) => p.status === 'paid').length;
+    html += `<div class="card"><div class="row"><h2>${fmt(m.match_date)} 매치비</h2><span class="small">확인 ${paid}/${mine.length} · ${(paid * m.fee).toLocaleString()}원</span></div>
+      <span class="small">'입금했어요'를 누른 사람이 위에 있어요. 은행 내역과 맞으면 눌러서 확인하세요.</span>
+      <div class="list">${mine.map((p) => `<div class="item"><span>${esc(nameOf(p.member_id))} <span class="small">${p.amount.toLocaleString()}원</span></span>
+        <button class="btn ${p.status === 'paid' ? 'ghost' : p.status === 'pending' ? '' : 'warn'}" style="height:36px;font-size:13px" data-pay="${p.match_id}|${p.member_id}|${p.status}">${p.status === 'paid' ? '확인 완료 ✓' : p.status === 'pending' ? '입금했대요 → 확인' : '미입금 → 확인'}</button></div>`).join('') || '<span class="small">마감 전이라 아직 매치비가 없어요</span>'}</div></div>`;
+  }
+  const owe = {};
+  pays.filter((p) => p.status !== 'paid').forEach((p) => { const o = (owe[p.member_id] ??= { n: 0, sum: 0, dates: [] }); o.n++; o.sum += p.amount; if (p.matches) o.dates.push(fmt(p.matches.match_date)); });
+  const rows = Object.entries(owe).sort((a, b) => b[1].n - a[1].n);
+  html += `<div class="card"><h2>전체 미입금</h2><div class="list">${rows.map(([id, o]) => `<div class="item"><span>${esc(nameOf(id))} ${o.n >= 2 ? '<span class="pill orange">' + o.n + '경기</span>' : ''}<br><span class="small">${o.dates.join(', ')}</span></span><b>${o.sum.toLocaleString()}원</b></div>`).join('') || '<span class="small">밀린 매치비가 없어요</span>'}</div></div>`;
+  $('main').innerHTML = html;
+}
+
+// ================= 회원 탭 =================
+async function renderMemberTab() {
+  const [{ data: reg }, { data: rat }] = await Promise.all([sb.rpc('public_member_list'), sb.from('member_ratings').select('*')]);
+  const regSet = new Set((reg || []).filter((r) => r.registered).map((r) => r.code));
+  const base = Object.fromEntries((rat || []).map((r) => [r.member_id, r.base]));
+  const html = `<div class="card"><h2>회원 추가</h2><div class="row" style="flex-wrap:nowrap"><input id="newName" placeholder="이름"><button class="btn" id="addMem">추가</button></div></div>
+  <div class="card"><div class="row"><h2>회원 ${S.members.filter((x) => x.status === 'active').length}명</h2><span class="small">기본 등급 1~5는 경기 기록이 쌓이기 전 팀 편성에 쓰여요</span></div>
+  <div class="list">${S.members.map((x) => `<div class="item" style="flex-direction:column;align-items:stretch;gap:8px">
+    <div class="row"><b>${esc(x.name)} ${x.is_admin ? '<span class="pill lime">관리자</span>' : ''} ${regSet.has(x.code) ? '<span class="pill gray">PIN 등록</span>' : '<span class="pill orange">미등록</span>'}</b>
+      <select data-status="${x.id}" style="width:auto;height:36px"><option value="active" ${x.status === 'active' ? 'selected' : ''}>활동</option><option value="dormant" ${x.status === 'dormant' ? 'selected' : ''}>휴면</option><option value="left" ${x.status === 'left' ? 'selected' : ''}>탈퇴</option></select></div>
+    <div class="row"><div class="seg">${[1, 2, 3, 4, 5].map((v) => `<button class="${(base[x.id] || 3) === v ? 'on' : ''}" data-base="${x.id}|${v}">${v}</button>`).join('')}</div>
+      <div class="row" style="gap:6px">${regSet.has(x.code) ? `<button class="btn ghost" style="height:34px;font-size:13px" data-reset="${x.id}">PIN 초기화</button>` : ''}<button class="btn ghost" style="height:34px;font-size:13px" data-admin="${x.id}|${x.is_admin ? 0 : 1}">${x.is_admin ? '관리자 해제' : '관리자 지정'}</button></div></div>
+  </div>`).join('')}</div></div>`;
+  $('main').innerHTML = html;
+}
+
+// ================= 티어 탭 =================
+async function renderTierTab() {
+  const { data } = await sb.rpc('member_scores');
+  const rows = data || [];
+  $('main').innerHTML = `<div class="card"><h2>티어 계산 방법</h2>
+    <span class="small">최근 8경기 기준 · 평가투표 40% (MVP 2표, 공격·수비·체력 1표) + 공격포인트 30% (골 1, 어시 0.5) + 승률 30%를 회원끼리 비교한 점수예요. 경기 수가 적을수록 총무 기본 등급 쪽으로 보정돼요. S 80+ · A 65+ · B 45+ · C 30+ · D. 회원들에게는 보이지 않아요.</span></div>
+    <div class="card scroll"><table><tr><th>#</th><th>이름</th><th>티어</th><th>점수</th><th>경기</th><th>평가</th><th>공격P</th><th>승률</th><th>기본</th></tr>
+    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td class="tier" style="color:${r.tier === 'S' ? 'var(--lime)' : r.tier === 'D' ? 'var(--orange)' : 'var(--text)'}">${r.tier}</td><td>${r.score}</td><td>${r.games}</td><td>${r.votes}</td><td>${r.attack_pts}</td><td>${r.win_rate}%</td><td>${r.base}</td></tr>`).join('')}</table></div>`;
+}
+
+async function render() {
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.t === S.tab));
+  const fn = { match: renderMatchTab, record: renderRecordTab, pay: renderPayTab, member: renderMemberTab, tier: renderTierTab }[S.tab];
+  await fn();
+}
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; S.scorer = null; render(); window.scrollTo(0, 0); });
+
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $('main').innerHTML = '<div class="card"><p>먼저 회원 화면에서 로그인해주세요.</p><a class="btn" href="./" style="display:flex;align-items:center;justify-content:center;text-decoration:none">로그인하러 가기</a></div>'; return; }
+  const { data: me } = await sb.from('members').select('is_admin').eq('user_id', session.user.id).maybeSingle();
+  if (!me?.is_admin) { $('main').innerHTML = '<div class="card"><p>관리자만 볼 수 있어요.</p></div>'; return; }
+  $('tabs').classList.remove('hidden');
+  await loadBase(); render();
+})();
+}
+</script>
+</body>
+</html>
