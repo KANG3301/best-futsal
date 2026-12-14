@@ -9,9 +9,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#0E1311;--bg2:#0B0F0D;--card:#161D19;--card2:#1B231F;--line:#252D29;--line2:#343E39;--text:#EDF1EC;--sub:#C8D0CA;--muted:#A9B3AC;--faint:#5F6A64;--lime:#D4FF3A;--orange:#FF8A4C;--orangeBg:#2A1A12;--orangeLine:#5A3420;--num:'Barlow Condensed',sans-serif}
+:root{color-scheme:dark;--bg:#0E1311;--bg2:#0B0F0D;--card:#161D19;--card2:#1B231F;--line:#252D29;--line2:#343E39;--text:#EDF1EC;--sub:#C8D0CA;--muted:#A9B3AC;--faint:#5F6A64;--lime:#D4FF3A;--orange:#FF8A4C;--orangeBg:#2A1A12;--orangeLine:#5A3420;--num:'Barlow Condensed',sans-serif}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg2);color:var(--text);font-family:'IBM Plex Sans KR',sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;background:var(--bg2);color:var(--text);font-family:'IBM Plex Sans KR',sans-serif;-webkit-tap-highlight-color:transparent}
 button,input,select{font-family:inherit;font-size:16px}
 button{cursor:pointer}
 .app{max-width:720px;min-height:100vh;margin:0 auto;background:var(--bg);padding-bottom:40px}
@@ -56,7 +56,7 @@ th{color:var(--muted);font-weight:600;font-size:12px}
 .list{display:flex;flex-direction:column;gap:6px}
 .item{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card2);border-radius:12px;padding:10px 12px}
 .seg{display:flex;gap:4px}
-.seg button{min-width:40px;padding:0 8px;height:34px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--sub);font-weight:700}
+.seg button{min-width:40px;padding:0 8px;height:40px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--sub);font-weight:700}
 .seg button.on{background:var(--lime);color:var(--bg);border-color:var(--lime)}
 .hint{background:#1F2A16;color:var(--lime);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:14px;font-weight:600;padding:12px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
@@ -279,7 +279,7 @@ async function renderRecordTab() {
       <button class="btn ghost" id="cancelScorer">취소</button></div>`;
   }
   const qev = events.filter((x) => x.quarter === S.quarter).reverse();
-  html += `<div class="card"><h2>Q${S.quarter} 기록</h2><div class="list">${qev.map((x) => `<div class="item"><span>${x.team}팀 · <b>${x.scorer_id ? esc(nameOf(x.scorer_id)) : '기타'}</b>${x.assist_id ? ` <span class="small">(어시 ${esc(nameOf(x.assist_id))})</span>` : ''}</span><button class="btn ghost" style="height:34px;font-size:13px" data-delev="${x.id}">삭제</button></div>`).join('') || '<span class="small">아직 기록이 없어요</span>'}</div></div>`;
+  html += `<div class="card"><h2>Q${S.quarter} 기록</h2><div class="list">${qev.map((x) => `<div class="item"><span>${x.team}팀 · <b>${x.scorer_id ? esc(nameOf(x.scorer_id)) : '기타'}</b>${x.assist_id ? ` <span class="small">(어시 ${esc(nameOf(x.assist_id))})</span>` : ''}</span><button class="btn ghost" style="height:40px;font-size:13px" data-delev="${x.id}">삭제</button></div>`).join('') || '<span class="small">아직 기록이 없어요</span>'}</div></div>`;
 
   const st = {};
   events.forEach((x) => { if (x.scorer_id) (st[x.scorer_id] ??= { g: 0, a: 0 }).g++; if (x.assist_id) (st[x.assist_id] ??= { g: 0, a: 0 }).a++; });
@@ -318,9 +318,9 @@ async function renderMemberTab() {
   <div class="card"><div class="row"><h2>회원 ${S.members.filter((x) => x.status === 'active').length}명</h2><span class="small">기본 등급(하~상)은 경기 기록이 쌓이기 전 팀 편성에 쓰여요</span></div>
   <div class="list">${S.members.map((x) => `<div class="item" style="flex-direction:column;align-items:stretch;gap:8px">
     <div class="row"><b>${esc(x.name)} ${x.is_admin ? '<span class="pill lime">관리자</span>' : ''} ${regSet.has(x.code) ? '<span class="pill gray">PIN 등록</span>' : '<span class="pill orange">미등록</span>'}</b>
-      <select data-status="${x.id}" style="width:auto;height:36px"><option value="active" ${x.status === 'active' ? 'selected' : ''}>활동</option><option value="dormant" ${x.status === 'dormant' ? 'selected' : ''}>휴면</option><option value="left" ${x.status === 'left' ? 'selected' : ''}>탈퇴</option></select></div>
+      <select data-status="${x.id}" style="width:auto;height:40px"><option value="active" ${x.status === 'active' ? 'selected' : ''}>활동</option><option value="dormant" ${x.status === 'dormant' ? 'selected' : ''}>휴면</option><option value="left" ${x.status === 'left' ? 'selected' : ''}>탈퇴</option></select></div>
     <div class="row"><div class="seg">${[1, 2, 3, 4, 5].map((v) => `<button class="${(base[x.id] || 3) === v ? 'on' : ''}" data-base="${x.id}|${v}">${LV[v]}</button>`).join('')}</div>
-      <div class="row" style="gap:6px">${regSet.has(x.code) ? `<button class="btn ghost" style="height:34px;font-size:13px" data-reset="${x.id}">PIN 초기화</button>` : ''}<button class="btn ghost" style="height:34px;font-size:13px" data-admin="${x.id}|${x.is_admin ? 0 : 1}">${x.is_admin ? '관리자 해제' : '관리자 지정'}</button></div></div>
+      <div class="row" style="gap:6px">${regSet.has(x.code) ? `<button class="btn ghost" style="height:40px;font-size:13px" data-reset="${x.id}">PIN 초기화</button>` : ''}<button class="btn ghost" style="height:40px;font-size:13px" data-admin="${x.id}|${x.is_admin ? 0 : 1}">${x.is_admin ? '관리자 해제' : '관리자 지정'}</button></div></div>
   </div>`).join('')}</div></div>`;
   $('main').innerHTML = html;
 }
