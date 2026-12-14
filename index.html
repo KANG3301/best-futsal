@@ -1,0 +1,514 @@
+hello `x` ${y}
+  line2<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1311">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="B.E.S.T">
+<title>B.E.S.T 풋살</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --bg:#0E1311; --bg2:#0B0F0D; --card:#161D19; --line:#252D29; --line2:#343E39;
+  --text:#EDF1EC; --sub:#C8D0CA; --muted:#A9B3AC; --dim:#8C978F; --faint:#5F6A64;
+  --lime:#D4FF3A; --orange:#FF8A4C; --orangeBg:#2A1A12; --orangeLine:#5A3420;
+  --num:'Barlow Condensed',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg2);color:var(--text);font-family:'IBM Plex Sans KR',sans-serif;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;cursor:pointer;-webkit-appearance:none}
+button:disabled{cursor:default}
+.app{max-width:440px;min-height:100vh;min-height:100dvh;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 6px;min-height:62px}
+.logo{font-family:var(--num);font-weight:800;font-size:26px;color:var(--lime);font-style:italic;letter-spacing:.5px}
+.logo small{font-family:'IBM Plex Sans KR',sans-serif;font-style:normal;font-size:13px;font-weight:600;color:var(--muted);margin-left:8px}
+.step{font-size:13px;color:var(--dim)}
+.view{flex:1;display:flex;flex-direction:column;padding:20px 20px 28px;gap:18px}
+.hidden{display:none !important}
+h1{margin:0;font-size:24px;line-height:1.35;font-weight:700}
+.desc{margin:0;font-size:14px;color:var(--muted)}
+.search{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--dim)}
+.search input{flex:1;background:transparent;border:0;outline:none;color:var(--text);font-size:16px;font-family:inherit}
+.names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chip{min-height:52px;padding:6px 4px;border-radius:12px;font-size:15px;font-weight:600;background:var(--card);border:1px solid var(--line);color:var(--text)}
+.chip.on{background:var(--lime);border-color:var(--lime);color:var(--bg)}
+.chip:disabled{background:#121815;border-color:#1C2320;color:#4E5953}
+.chip em{display:block;font-style:normal;font-size:11px;font-weight:500;color:var(--faint);margin-top:2px}
+.spacer{flex:1}
+.btn{height:54px;border-radius:14px;border:0;font-size:16px;font-weight:700;background:var(--lime);color:var(--bg);width:100%;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.btn:disabled{background:#1D2521;color:var(--faint)}
+.link{background:transparent;border:0;color:var(--muted);font-size:14px;text-decoration:underline;min-height:44px;padding:0 12px}
+.pinhead{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;padding-top:28px}
+.pinhead h1{white-space:pre-line}
+.avatar{width:60px;height:60px;border-radius:999px;background:#26302B;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;margin-bottom:4px}
+.dots{display:flex;justify-content:center;gap:18px;padding-top:28px}
+.dot{width:16px;height:16px;border-radius:999px;border:2px solid #3A4540}
+.dot.on{background:var(--lime);border-color:var(--lime)}
+.dots.err .dot{border-color:var(--orange)}
+.dots.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.key{height:64px;border-radius:14px;border:0;background:var(--card);color:var(--text);font-family:var(--num);font-size:30px;font-weight:600}
+.key:active{background:#202925}
+.key.blank{background:transparent}
+.err{color:var(--orange) !important}
+.warn{background:var(--orangeBg);border:1px solid var(--orangeLine);border-radius:14px;padding:12px 16px;font-size:13px;line-height:1.5;color:#FFC2A1;text-align:center}
+.check{width:72px;height:72px;border-radius:999px;background:var(--lime);color:var(--bg);display:flex;align-items:center;justify-content:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px}
+.tip{display:flex;gap:12px;align-items:flex-start;border-radius:16px;padding:16px 18px}
+.tip b{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.tip span{font-size:13px;line-height:1.5;color:var(--muted)}
+.label{font-size:12px;font-weight:600;color:var(--lime);letter-spacing:.4px}
+.date{display:flex;align-items:baseline;gap:8px}
+.date .d{font-family:var(--num);font-weight:700;font-size:44px;line-height:1}
+.date .w{font-size:18px;font-weight:700}
+.pill{font-size:12px;font-weight:600;border-radius:999px;padding:5px 10px;white-space:nowrap}
+.pill.lime{color:var(--bg);background:var(--lime)}
+.pill.gray{color:var(--sub);background:#26302B}
+.pill.orange{color:var(--orange);background:var(--orangeBg);border:1px solid var(--orangeLine)}
+.count{font-family:var(--num);font-weight:800;font-size:34px;color:var(--lime)}
+.cap{font-family:var(--num);font-weight:600;font-size:22px;color:#7D8882}
+.slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.slot{height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:1px dashed var(--line2);color:#4E5953;overflow:hidden;white-space:nowrap;padding:0 2px}
+.slot.in{background:#26302B;border:0;color:#DDE3DE}
+.slot.me{background:var(--lime);border:0;color:var(--bg)}
+.small{font-size:13px;color:var(--muted)}
+.vote{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vbtn{height:52px;border-radius:14px;font-size:16px;font-weight:700;background:transparent}
+.vbtn.in{color:var(--lime);border:1.5px solid var(--lime)}
+.vbtn.in.sel{background:var(--lime);color:var(--bg)}
+.vbtn.out{color:var(--sub);border:1.5px solid var(--line2)}
+.vbtn.out.sel{background:var(--text);color:var(--bg);border-color:var(--text)}
+.vbtn:disabled{opacity:.45}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.amount{font-family:var(--num);font-weight:700;font-size:28px}
+.ghost{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line2);background:#1D2521;color:var(--text);font-size:14px;font-weight:600;white-space:nowrap}
+.hr{height:1px;background:var(--line)}
+.list{display:flex;flex-wrap:wrap;gap:6px}
+.list span{font-size:13px;color:var(--sub);background:#1D2521;border-radius:8px;padding:4px 8px}
+.notice{border:1px dashed var(--line2);border-radius:20px;padding:16px 20px;display:flex;flex-direction:column;gap:6px}
+.notice .t{font-size:12px;font-weight:600;color:var(--orange)}
+.notice .b{font-size:14px;line-height:1.5;color:#DDE3DE}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:14px;font-weight:600;padding:12px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.center{flex:1;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <span class="logo">B.E.S.T<small>풋살</small></span>
+    <span class="step" id="stepLabel"></span>
+  </header>
+
+  <!-- 로딩 -->
+  <div class="center" id="vLoading">불러오는 중…</div>
+
+  <!-- 1. 처음 등록: 이름 선택 -->
+  <section class="view hidden" id="vName">
+    <div>
+      <h1>처음 오셨네요!<br>내 이름을 골라주세요</h1>
+      <p class="desc" style="margin-top:6px">이름이 없으면 총무에게 등록을 요청해주세요</p>
+    </div>
+    <label class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="nameSearch" placeholder="이름 검색" aria-label="이름 검색" autocomplete="off">
+    </label>
+    <div class="names" id="nameGrid"></div>
+    <div class="spacer"></div>
+    <button class="link" id="toLoginFromName" style="align-self:center">이미 등록했어요 → 로그인</button>
+    <button class="btn" id="nameNext" disabled>이름을 골라주세요</button>
+  </section>
+
+  <!-- 2. PIN 입력 (등록/확인/로그인 공용) -->
+  <section class="view hidden" id="vPin">
+    <div class="pinhead">
+      <div class="avatar hidden" id="pinAvatar"></div>
+      <h1 id="pinTitle"></h1>
+      <p class="desc" id="pinSub"></p>
+    </div>
+    <div class="dots" id="dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
+    <div id="loginLinks" class="hidden" style="display:flex;justify-content:center;gap:4px;padding-top:4px">
+      <button class="link" id="forgotBtn">PIN을 잊었어요</button>
+      <button class="link" id="otherBtn">다른 사람이에요</button>
+    </div>
+    <div class="warn hidden" id="forgotMsg">총무에게 PIN 초기화를 요청해주세요.<br>초기화되면 처음 등록 화면에서 새 PIN을 만들 수 있어요.</div>
+    <div class="spacer"></div>
+    <div class="keypad" id="keypad"></div>
+  </section>
+
+  <!-- 3. 등록 완료 -->
+  <section class="view hidden" id="vDone">
+    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding-top:64px">
+      <div class="check"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+      <h1 style="margin-top:8px">등록 완료!</h1>
+      <p class="desc" id="doneSub" style="font-size:15px;color:var(--sub)"></p>
+    </div>
+    <div class="tip card" style="padding:16px 18px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#D4FF3A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 9v6M9 12h6"/></svg>
+      <div><b>홈 화면에 추가해두세요</b><span>카톡에서 열었다면 오른쪽 아래 메뉴 → '다른 브라우저로 열기' 후, 공유 버튼 → '홈 화면에 추가'를 누르면 앱처럼 바로 열려요.</span></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="doneBtn">시작하기</button>
+  </section>
+
+  <!-- 4. 재로그인: 이름 목록 -->
+  <section class="view hidden" id="vWho">
+    <div>
+      <h1>누구세요?</h1>
+      <p class="desc" style="margin-top:6px">등록한 이름을 고르고 PIN을 입력하세요</p>
+    </div>
+    <div class="names" id="whoGrid"></div>
+    <button class="link" id="toRegister" style="align-self:center;color:var(--lime);text-decoration:none">아직 등록 안 했어요 → 처음 등록하기</button>
+  </section>
+
+  <!-- 5. 홈 -->
+  <section class="view hidden" id="vHome" style="padding:0 16px 32px;gap:14px">
+    <p style="margin:0 4px 4px;font-size:22px;font-weight:700" id="hello"></p>
+
+    <div class="card" id="matchCard"></div>
+
+    <div class="card" id="payCard" style="padding:18px 20px;gap:14px"></div>
+
+    <div class="card" style="flex-direction:row;align-items:center;gap:14px;padding:18px 20px">
+      <div style="width:44px;height:44px;flex:none;border-radius:12px;background:#1F2A16;color:var(--lime);display:flex;align-items:center;justify-content:center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+        <span style="font-size:15px;font-weight:700">팀 편성</span>
+        <span class="small">투표 마감 후 공개돼요</span>
+      </div>
+    </div>
+
+    <div class="notice">
+      <span class="t">고정 공지</span>
+      <span class="b" id="noticeText"></span>
+    </div>
+
+    <button class="link" id="logoutBtn" style="align-self:center;margin-top:8px">로그아웃</button>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== 설정 (여기만 고치면 돼요) =====================
+const CONFIG = {
+  SUPABASE_URL: 'https://yfzdlrxdejdurirgivfy.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_dKyl1qglTTKavrX67H7Bqg_E0LUv_S0', // 공개용 키 (브라우저에 넣어도 안전)
+  BANK: '카카오뱅크 3333-39-2475023',                               // 매치비 입금 계좌
+  NOTICE: '화요일 구장이 안 잡히면 수요일 서수원 팩토리 풋살파크로 변경돼요. 변경 시 다시 투표해주세요.',
+};
+// ===================================================================
+
+const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'best-futsal-auth' },
+});
+const FN = CONFIG.SUPABASE_URL + '/functions/v1/pin-auth';
+const LAST = 'best-futsal-last';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+
+const st = { members: [], picked: null, mode: null, pin: '', first: '', busy: false, me: null, match: null };
+
+function show(id, step = '') {
+  ['vLoading', 'vName', 'vPin', 'vDone', 'vWho', 'vHome'].forEach((v) => $(v).classList.toggle('hidden', v !== id));
+  $('stepLabel').textContent = step;
+  window.scrollTo(0, 0);
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function getLast() { try { return JSON.parse(localStorage.getItem(LAST)); } catch { return null; } }
+function setLast(v) { try { localStorage.setItem(LAST, JSON.stringify(v)); } catch {} }
+
+async function loadMembers() {
+  const { data, error } = await sb.rpc('public_member_list');
+  if (error) { toast('회원 목록을 불러오지 못했어요'); return []; }
+  st.members = data || [];
+  return st.members;
+}
+
+// ---------------- 이름 선택 (처음 등록) ----------------
+function renderNameGrid() {
+  const q = $('nameSearch').value.trim();
+  $('nameGrid').innerHTML = st.members
+    .filter((m) => !q || m.name.includes(q))
+    .map((m) => `<button class="chip ${st.picked?.code === m.code ? 'on' : ''}" data-code="${esc(m.code)}" ${m.registered ? 'disabled' : ''}>${esc(m.name)}${m.registered ? '<em>등록됨</em>' : ''}</button>`)
+    .join('') || '<p class="desc" style="grid-column:1/-1">찾는 이름이 없어요</p>';
+  const b = $('nameNext');
+  b.disabled = !st.picked;
+  b.textContent = st.picked ? `${st.picked.name}님으로 시작하기` : '이름을 골라주세요';
+}
+$('nameGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-code]'); if (!b || b.disabled) return;
+  st.picked = st.members.find((m) => m.code === b.dataset.code); renderNameGrid();
+});
+$('nameSearch').addEventListener('input', renderNameGrid);
+$('nameNext').addEventListener('click', () => { if (st.picked) openPin('register'); });
+$('toLoginFromName').addEventListener('click', openWho);
+
+async function openRegister() {
+  st.picked = null; $('nameSearch').value = '';
+  show('vName', '1 / 2'); await loadMembers(); renderNameGrid();
+}
+
+// ---------------- PIN 키패드 ----------------
+$('keypad').innerHTML = ['1','2','3','4','5','6','7','8','9','','0','del']
+  .map((k) => k === '' ? '<span class="key blank"></span>'
+    : `<button class="key" data-k="${k}" aria-label="${k === 'del' ? '지우기' : k}">${k === 'del' ? '←' : k}</button>`).join('');
+$('keypad').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) press(b.dataset.k); });
+document.addEventListener('keydown', (e) => {
+  if ($('vPin').classList.contains('hidden')) return;
+  if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del');
+});
+
+function setPinText(title, sub, isErr = false) {
+  $('pinTitle').textContent = title; $('pinSub').textContent = sub;
+  $('pinSub').classList.toggle('err', isErr);
+}
+function drawDots(err = false) {
+  [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < st.pin.length));
+  $('dots').classList.toggle('err', err);
+  if (err) { $('dots').classList.remove('shake'); void $('dots').offsetWidth; $('dots').classList.add('shake'); }
+}
+function openPin(mode) {
+  st.mode = mode; st.pin = ''; st.busy = false;
+  $('forgotMsg').classList.add('hidden');
+  const login = mode === 'login';
+  $('loginLinks').classList.toggle('hidden', !login);
+  $('pinAvatar').classList.toggle('hidden', !login);
+  $('pinAvatar').textContent = st.picked.name.slice(0, 1);
+  if (mode === 'register') setPinText(`${st.picked.name}님,\n사용할 PIN 4자리를 만들어주세요`, '다음에 로그인이 풀리면 이 PIN으로 들어와요');
+  if (mode === 'confirm') setPinText('한 번 더 입력해주세요', '확인을 위해 같은 PIN을 입력해주세요');
+  if (login) setPinText(`${st.picked.name}님, 다시 오셨네요`, 'PIN 4자리를 입력해주세요');
+  drawDots(); show('vPin', login ? '' : '2 / 2');
+}
+function press(k) {
+  if (st.busy) return;
+  if (k === 'del') { st.pin = st.pin.slice(0, -1); drawDots(); return; }
+  if (st.pin.length >= 4) return;
+  st.pin += k; drawDots();
+  if (st.pin.length === 4) { st.busy = true; setTimeout(submitPin, 180); }
+}
+async function callFn(action, pin) {
+  const r = await fetch(FN, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: CONFIG.SUPABASE_KEY, Authorization: 'Bearer ' + CONFIG.SUPABASE_KEY },
+    body: JSON.stringify({ action, code: st.picked.code, pin }),
+  });
+  let j = {}; try { j = await r.json(); } catch {}
+  return { ok: r.ok, ...j };
+}
+async function submitPin() {
+  const pin = st.pin;
+  if (st.mode === 'register') { st.first = pin; openPin('confirm'); return; }
+  if (st.mode === 'confirm' && pin !== st.first) {
+    st.pin = ''; st.busy = false; drawDots(true);
+    setPinText('한 번 더 입력해주세요', 'PIN이 서로 달라요. 다시 입력해주세요', true); return;
+  }
+  setPinText($('pinTitle').textContent, '확인 중…');
+  let res;
+  try { res = await callFn(st.mode === 'confirm' ? 'register' : 'login', pin); }
+  catch { res = { error: '인터넷 연결을 확인해주세요' }; }
+  if (res.ok && res.access_token) {
+    await sb.auth.setSession({ access_token: res.access_token, refresh_token: res.refresh_token });
+    setLast({ code: res.code, name: res.name });
+    if (st.mode === 'confirm') { $('doneSub').textContent = `${res.name}님, 이제 링크만 누르면 바로 들어와요`; show('vDone', '완료'); }
+    else openHome();
+    return;
+  }
+  st.pin = ''; st.busy = false; drawDots(true);
+  if (res.needRegister) { toast('아직 등록하지 않았어요. 처음 등록을 진행해주세요'); return openRegister(); }
+  const extra = res.remaining ? ` · 남은 시도 ${res.remaining}회` : '';
+  if (st.mode === 'confirm') { setPinText(`${st.picked.name}님,\n사용할 PIN 4자리를 만들어주세요`, res.error || '등록하지 못했어요', true); st.mode = 'register'; }
+  else setPinText($('pinTitle').textContent, (res.error || '로그인하지 못했어요') + extra, true);
+}
+$('forgotBtn').addEventListener('click', () => $('forgotMsg').classList.toggle('hidden'));
+$('otherBtn').addEventListener('click', openWho);
+$('doneBtn').addEventListener('click', openHome);
+
+// ---------------- 재로그인: 이름 목록 ----------------
+async function openWho() {
+  show('vWho'); await loadMembers();
+  const regs = st.members.filter((m) => m.registered);
+  $('whoGrid').innerHTML = regs.map((m) => `<button class="chip" data-code="${esc(m.code)}">${esc(m.name)}</button>`).join('')
+    || '<p class="desc" style="grid-column:1/-1">아직 등록한 사람이 없어요</p>';
+}
+$('whoGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-code]'); if (!b) return;
+  st.picked = st.members.find((m) => m.code === b.dataset.code); openPin('login');
+});
+$('toRegister').addEventListener('click', openRegister);
+
+// ---------------- 홈 ----------------
+function todayKST() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }); }
+function fmtDeadline(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const p = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(d);
+  return '투표 마감 ' + p;
+}
+
+async function openHome() {
+  show('vLoading');
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return start();
+  const { data: me } = await sb.from('members').select('id, code, name, is_admin').eq('user_id', session.user.id).maybeSingle();
+  if (!me) { await sb.auth.signOut(); return start(); }
+  st.me = me;
+  $('hello').textContent = `${me.name}님, 이번 주도 뛰어볼까요?`;
+  $('noticeText').textContent = CONFIG.NOTICE;
+  show('vHome');
+  await renderMatch(); await renderPay();
+}
+
+async function renderMatch() {
+  const box = $('matchCard');
+  const { data: m } = await sb.from('matches').select('*')
+    .gte('match_date', todayKST()).neq('status', 'canceled')
+    .order('match_date').limit(1).maybeSingle();
+  st.match = m; st.myVote = null;
+  if (!m) { box.innerHTML = '<span class="label">이번 주 정기전</span><p class="desc">아직 등록된 경기가 없어요</p>'; return; }
+
+  const { data: att } = await sb.from('attendances')
+    .select('member_id, response, responded_at, members(name)').eq('match_id', m.id).order('responded_at');
+  const ins = (att || []).filter((a) => a.response === 'in');
+  const outs = (att || []).filter((a) => a.response === 'out');
+  const mine = (att || []).find((a) => a.member_id === st.me.id);
+  st.myVote = mine ? mine.response : null;
+  const playing = ins.slice(0, m.capacity), waiting = ins.slice(m.capacity);
+  const open = m.status === 'open' && (!m.vote_deadline || new Date(m.vote_deadline) > new Date());
+  const [y, mo, d] = m.match_date.split('-');
+  const wd = WEEK[new Date(+y, +mo - 1, +d).getDay()];
+  const time = m.start_time ? m.start_time.slice(0, 5) : '시간 미정';
+  const left = Math.max(0, m.capacity - ins.length);
+  const myWait = mine && mine.response === 'in' && waiting.some((a) => a.member_id === st.me.id);
+
+  const slots = Array.from({ length: m.capacity }, (_, i) => {
+    const a = playing[i];
+    if (!a) return '<div class="slot"></div>';
+    const isMe = a.member_id === st.me.id;
+    return `<div class="slot ${isMe ? 'me' : 'in'}">${isMe ? '나' : esc(a.members?.name)}</div>`;
+  }).join('');
+
+  const status = !open ? '투표가 마감됐어요'
+    : !mine ? '아직 응답하지 않았어요'
+    : mine.response === 'out' ? '불참으로 응답했어요 · 마감 전까지 바꿀 수 있어요'
+    : myWait ? `정원이 차서 대기 ${waiting.findIndex((a) => a.member_id === st.me.id) + 1}번이에요`
+    : `참석으로 응답했어요 · 끝나고 매치비 ${m.fee.toLocaleString()}원 입금해주세요`;
+
+  box.innerHTML = `
+    <div class="row" style="align-items:flex-start">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <span class="label">이번 주 정기전</span>
+        <div class="date"><span class="d">${+mo}.${d}</span><span class="w">${wd}</span></div>
+        <span style="font-size:15px;color:var(--sub)">${esc(time)} · ${esc(m.venue)}</span>
+      </div>
+      <span class="pill ${open ? 'lime' : 'gray'}">${open ? '투표 중' : '마감'}</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="row" style="align-items:baseline">
+        <span style="font-size:14px;color:var(--muted)">참석</span>
+        <span><span class="count">${Math.min(ins.length, m.capacity)}</span><span class="cap"> / ${m.capacity}</span></span>
+      </div>
+      <div class="slots">${slots}</div>
+      <span class="small">${left > 0 ? `남은 자리 ${left}명` : `정원 마감${waiting.length ? ` · 대기 ${waiting.length}명` : ''}`}${m.vote_deadline ? ' · ' + fmtDeadline(m.vote_deadline) : ''}</span>
+      ${waiting.length ? `<div class="list">${waiting.map((a, i) => `<span>대기${i + 1} ${esc(a.members?.name)}</span>`).join('')}</div>` : ''}
+      ${outs.length ? `<span class="small">불참 ${outs.length}명: ${outs.map((a) => esc(a.members?.name)).join(', ')}</span>` : ''}
+    </div>
+    <div class="vote">
+      <button class="vbtn in ${mine?.response === 'in' ? 'sel' : ''}" data-v="in" ${open ? '' : 'disabled'}>참석</button>
+      <button class="vbtn out ${mine?.response === 'out' ? 'sel' : ''}" data-v="out" ${open ? '' : 'disabled'}>불참</button>
+    </div>
+    <p style="margin:-6px 0 0;font-size:13px;color:var(--sub);text-align:center">${status}</p>`;
+}
+$('matchCard').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-v]'); if (!b || b.disabled || !st.match) return;
+  const v = b.dataset.v;
+  const cur = $('matchCard').querySelector('.vbtn.sel')?.dataset.v;
+  $('matchCard').querySelectorAll('.vbtn').forEach((x) => (x.disabled = true));
+  let error;
+  if (cur === v) {
+    ({ error } = await sb.from('attendances').delete().eq('match_id', st.match.id).eq('member_id', st.me.id));
+  } else {
+    ({ error } = await sb.from('attendances').upsert(
+      { match_id: st.match.id, member_id: st.me.id, response: v, responded_at: new Date().toISOString() },
+      { onConflict: 'match_id,member_id' }));
+  }
+  if (error) toast('저장하지 못했어요. 투표가 마감됐을 수 있어요');
+  else toast(cur === v ? '응답을 취소했어요' : v === 'in' ? '참석으로 응답했어요' : '불참으로 응답했어요');
+  await renderMatch(); renderPay();
+});
+
+async function renderPay() {
+  const box = $('payCard');
+  const { data: pays } = await sb.from('payments')
+    .select('match_id, amount, status, matches(match_date)').eq('member_id', st.me.id).neq('status', 'paid');
+  const unpaid = (pays || []).filter((p) => p.status === 'unpaid');
+  const pending = (pays || []).filter((p) => p.status === 'pending');
+  const total = unpaid.reduce((s, p) => s + p.amount, 0);
+  const fee = st.match ? st.match.fee : 10000;
+  const goingNow = st.match && st.myVote === 'in';
+  const pill = unpaid.length ? `<span class="pill orange">미입금 ${unpaid.length}경기</span>`
+    : pending.length ? '<span class="pill gray">확인 대기</span>'
+    : goingNow ? '<span class="pill gray">경기 후 입금</span>'
+    : '<span class="pill gray">낼 매치비 없음</span>';
+  const amount = unpaid.length ? total.toLocaleString() + '원' : goingNow ? fee.toLocaleString() + '원' : '0원';
+  const hint = unpaid.length ? '' : pending.length ? '' : goingNow
+    ? '경기 끝나고 입금해주세요. 투표가 마감되면 여기에 입금했어요 버튼이 생겨요'
+    : '참석으로 응답하면 경기당 ' + fee.toLocaleString() + '원이에요';
+  box.innerHTML = `
+    <div class="row"><span style="font-size:15px;font-weight:700">매치비</span>${pill}</div>
+    <div class="row">
+      <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+        <span class="amount">${amount}</span>
+        <span class="small">${esc(CONFIG.BANK)}</span>
+      </div>
+      <button class="ghost" data-copy="bank">계좌 복사</button>
+    </div>
+    ${unpaid.length ? `<button class="btn" data-report="1">입금했어요 (${unpaid.map((p) => p.matches ? +p.matches.match_date.slice(5, 7) + '/' + +p.matches.match_date.slice(8) : '').join(', ')})</button>` : ''}
+    ${pending.length ? `<span class="small" style="text-align:center">${pending.length}경기 입금 확인 대기 중이에요</span>` : ''}
+    ${hint ? `<span class="small">${hint}</span>` : ''}`;
+  box.dataset.unpaid = JSON.stringify(unpaid.map((p) => p.match_id));
+}
+$('payCard').addEventListener('click', async (e) => {
+  const c = e.target.closest('[data-copy]');
+  if (c) {
+    const text = CONFIG.BANK;
+    try { await navigator.clipboard.writeText(text); toast('복사했어요'); } catch { toast(text); }
+    return;
+  }
+  const r = e.target.closest('[data-report]');
+  if (r) {
+    r.disabled = true;
+    const ids = JSON.parse($('payCard').dataset.unpaid || '[]');
+    for (const id of ids) await sb.rpc('report_payment', { p_match: id });
+    toast('총무에게 입금 확인을 요청했어요'); renderPay();
+  }
+});
+
+$('logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); start(); });
+
+// ---------------- 시작 ----------------
+async function start() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) return openHome();
+  const last = getLast();
+  if (last && last.code) {
+    st.picked = last; openPin('login'); loadMembers();
+  } else {
+    openRegister();
+  }
+}
+start();
+</script>
+</body>
+</html>
