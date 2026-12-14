@@ -91,6 +91,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSe
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const isHM = (v) => String(v || '').includes('호매실');
 const S = { tab: 'match', members: [], matches: [], matchId: null, quarter: 1, scorer: null, armed: null };
 
 let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2200); }
@@ -128,13 +129,17 @@ async function renderMatchTab() {
   const m = match();
   let html = `<div class="card"><div class="row"><h2>경기 선택</h2><button class="btn ghost" id="newToggle">+ 새 경기</button></div>${matchSelect()}</div>`;
   const last = S.matches.find((x) => x.status !== 'canceled');
-  let nd = todayKST(); { let i = 0; while (wd(nd) !== '화' && i < 7) { nd = addDays(nd, 1); i++; } }
-  if (last && last.match_date >= nd) nd = addDays(last.match_date, 7);
+  // 격주 번갈아: 화 HM 다음은 수 팩토리(+8일), 수 팩토리 다음은 화 HM(+6일)
+  let nd = todayKST(), nv = VENUES[0];
+  { let i = 0; while (wd(nd) !== '화' && i < 7) { nd = addDays(nd, 1); i++; } }
+  if (last && addDays(last.match_date, 8) >= todayKST()) {
+    nd = addDays(last.match_date, isHM(last.venue) ? 8 : 6); nv = isHM(last.venue) ? VENUES[1] : VENUES[0];
+  }
   html += `<div class="card hidden" id="newCard"><h2>새 경기 만들기</h2>
     <div class="grid2"><label class="f">날짜<input type="date" id="nDate" value="${nd}"></label><label class="f">시작 시간<input type="time" id="nTime" value="${last?.start_time?.slice(0, 5) || ''}"></label></div>
-    <label class="f">구장<select id="nVenue">${VENUES.map((v) => `<option>${v}</option>`).join('')}</select></label>
+    <label class="f">구장<select id="nVenue">${VENUES.map((v) => `<option ${v === nv ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <div class="grid2"><label class="f">정원<input type="number" id="nCap" value="12"></label><label class="f">매치비<input type="number" id="nFee" value="10000" step="1000"></label></div>
-    <p class="small">투표는 경기 당일 19:00에 자동 마감되고, 그때 매치비와 팀이 자동으로 만들어져요.</p>
+    <p class="small">직전 경기 기준으로 화요일 HM ↔ 수요일 팩토리를 번갈아 채워뒀어요. 투표는 경기 당일 19:00에 자동 마감되고, 그때 매치비와 팀이 함께 만들어져요.</p>
     <button class="btn" id="nSave">경기 만들기</button></div>`;
   if (!m) { $('main').innerHTML = html; return; }
 
@@ -152,16 +157,16 @@ async function renderMatchTab() {
     <div class="grid2"><label class="f">날짜<input type="date" id="eDate" value="${m.match_date}"></label><label class="f">시작 시간<input type="time" id="eTime" value="${m.start_time ? m.start_time.slice(0, 5) : ''}"></label></div>
     <label class="f">구장<select id="eVenue">${[...new Set([...VENUES, m.venue])].map((v) => `<option ${v === m.venue ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
     <div class="grid2"><label class="f">정원<input type="number" id="eCap" value="${m.capacity}"></label><label class="f">매치비<input type="number" id="eFee" value="${m.fee}" step="1000"></label></div>
-    <div class="grid2"><button class="btn" id="eSave">저장</button><button class="btn ghost" id="eWed">수요일 서수원으로 변경</button></div>
+    <div class="grid2"><button class="btn" id="eSave">저장</button><button class="btn ghost" id="eWed">${isHM(m.venue) ? '수요일 팩토리로 변경' : '화요일 HM으로 변경'}</button></div>
     <div class="grid2"><button class="btn ghost" id="eClose" ${m.status !== 'open' ? 'disabled' : ''}>지금 마감</button><button class="btn warn" id="eCancel" ${m.status === 'canceled' ? 'disabled' : ''}>경기 취소</button></div>
   </div>`;
 
   html += `<div class="card"><div class="row"><h2>투표 현황</h2><span class="small">참석 ${ins.length} · 불참 ${outs.length} · 미응답 ${none.length}</span></div>
-    <span class="small">참석 (응답 순서, 정원 ${m.capacity}명 넘으면 대기) · 이름을 누르면 불참으로 바꿔요</span>
+    <span class="small">참석 · 응답한 순서예요. ${m.capacity}명을 넘으면 대기로 표시돼요. 이름을 누르면 불참으로 바뀌어요.</span>
     <div class="chips">${ins.map((a, i) => `<button class="chip in" data-set="out" data-id="${a.member_id}">${i >= m.capacity ? '대기 ' : ''}${esc(nameOf(a.member_id))}</button>`).join('') || '<span class="small">없음</span>'}</div>
-    <span class="small">불참 · 누르면 참석으로</span>
+    <span class="small">불참 · 이름을 누르면 참석으로 바뀌어요</span>
     <div class="chips">${outs.map((a) => `<button class="chip" data-set="in" data-id="${a.member_id}">${esc(nameOf(a.member_id))}</button>`).join('') || '<span class="small">없음</span>'}</div>
-    <div class="row"><span class="small">미응답 · 누르면 참석으로</span><button class="btn ghost" id="copyNone" style="height:36px;font-size:13px">미응답자 멘션 복사</button></div>
+    <div class="row"><span class="small">미응답 · 이름을 누르면 참석으로 처리돼요</span><button class="btn ghost" id="copyNone" style="height:36px;font-size:13px">미응답자 멘션 복사</button></div>
     <div class="chips">${none.map((x) => `<button class="chip dim" data-set="in" data-id="${x.id}">${esc(x.name)}</button>`).join('') || '<span class="small">없음</span>'}</div>
   </div>`;
 
@@ -191,11 +196,14 @@ $('main').addEventListener('click', async (e) => {
     }
     if (t.id === 'eWed') {
       if (!armed('wed')) return;
-      let ds = m.match_date; if (wd(ds) === '화') ds = addDays(ds, 1);
-      await run(sb.from('matches').update({ match_date: ds, venue: VENUES[1], vote_deadline: deadlineOf(ds), status: 'open' }).eq('id', m.id), '수요일 서수원으로 바꿨어요. 단톡에 다시 투표 공지해주세요');
+      const toFac = isHM(m.venue);
+      let ds = m.match_date;
+      if (toFac && wd(ds) === '화') ds = addDays(ds, 1);
+      if (!toFac && wd(ds) === '수') ds = addDays(ds, -1);
+      await run(sb.from('matches').update({ match_date: ds, venue: toFac ? VENUES[1] : VENUES[0], vote_deadline: deadlineOf(ds), status: 'open' }).eq('id', m.id), (toFac ? '수요일 팩토리로' : '화요일 HM으로') + ' 바꿨어요. 단톡방에 변경 공지를 올려주세요');
       await loadBase(); render();
     }
-    if (t.id === 'eClose') { if (!armed('close')) return; const n = await run(sb.rpc('close_match', { p_match: m.id })); toast(`마감했어요 · 매치비 ${n}건 생성, 팀 편성 완료`); await loadBase(); render(); }
+    if (t.id === 'eClose') { if (!armed('close')) return; const n = await run(sb.rpc('close_match', { p_match: m.id })); toast(`마감했어요. 매치비 ${n}건과 팀 편성을 만들었어요`); await loadBase(); render(); }
     if (t.id === 'eCancel') { if (!armed('cancel')) return; await run(sb.from('matches').update({ status: 'canceled' }).eq('id', m.id), '경기를 취소했어요'); await loadBase(); render(); }
     if (t.dataset.set) {
       await run(sb.from('attendances').upsert({ match_id: m.id, member_id: t.dataset.id, response: t.dataset.set, responded_at: new Date().toISOString() }, { onConflict: 'match_id,member_id' }));
@@ -233,8 +241,8 @@ $('main').addEventListener('click', async (e) => {
       await loadBase(); render();
     }
     if (t.dataset.base) { const [id, v] = t.dataset.base.split('|'); await run(sb.from('member_ratings').upsert({ member_id: id, base: +v })); render(); }
-    if (t.dataset.reset) { if (!armed('reset' + t.dataset.reset)) return; await run(sb.rpc('reset_pin', { p_member: t.dataset.reset }), 'PIN을 초기화했어요. 처음 등록 화면에서 새로 만들면 돼요'); render(); }
-    if (t.dataset.admin) { const [id, v] = t.dataset.admin.split('|'); if (!armed('adm' + id)) return; await run(sb.from('members').update({ is_admin: v === '1' }).eq('id', id), v === '1' ? '관리자로 지정했어요' : '관리자에서 뺐어요'); await loadBase(); render(); }
+    if (t.dataset.reset) { if (!armed('reset' + t.dataset.reset)) return; await run(sb.rpc('reset_pin', { p_member: t.dataset.reset }), 'PIN을 초기화했어요. 본인이 처음 등록 화면에서 새 PIN을 만들면 돼요'); render(); }
+    if (t.dataset.admin) { const [id, v] = t.dataset.admin.split('|'); if (!armed('adm' + id)) return; await run(sb.from('members').update({ is_admin: v === '1' }).eq('id', id), v === '1' ? '관리자로 지정했어요' : '관리자 권한을 해제했어요'); await loadBase(); render(); }
   } catch (err) { console.error(err); }
 });
 document.addEventListener('change', async (e) => {
@@ -266,7 +274,7 @@ async function renderRecordTab() {
     html += `<div class="card"><div class="hint">Q${S.quarter} · 골 넣은 사람을 누르세요</div><div class="grid2">${['A', 'B'].map((t) => `<div class="team"><h3>${t}팀</h3><div class="chips">${team(t).map((id) => `<button class="chip" data-scorer="${id}" data-team="${t}">${esc(nameOf(id))}</button>`).join('')}<button class="chip dim" data-og="${t}">기타 득점</button></div></div>`).join('')}</div></div>`;
   } else {
     const mates = team(S.scorer.team).filter((id) => id !== S.scorer.id);
-    html += `<div class="card"><div class="hint">Q${S.quarter} · ${S.scorer.id ? esc(nameOf(S.scorer.id)) : S.scorer.team + '팀 기타'} 골! 어시스트는?</div>
+    html += `<div class="card"><div class="hint">Q${S.quarter} · ${S.scorer.id ? esc(nameOf(S.scorer.id)) + ' 골!' : S.scorer.team + '팀 득점!'} 어시스트는 누구예요?</div>
       <div class="chips">${mates.map((id) => `<button class="chip" data-assist="${id}">${esc(nameOf(id))}</button>`).join('')}<button class="chip sel" data-assist="">어시스트 없음</button></div>
       <button class="btn ghost" id="cancelScorer">취소</button></div>`;
   }
@@ -290,9 +298,9 @@ async function renderPayTab() {
     const mine = pays.filter((p) => p.match_id === m.id).sort((a, b) => ({ pending: 0, unpaid: 1, paid: 2 }[a.status] - { pending: 0, unpaid: 1, paid: 2 }[b.status]));
     const paid = mine.filter((p) => p.status === 'paid').length;
     html += `<div class="card"><div class="row"><h2>${fmt(m.match_date)} 매치비</h2><span class="small">확인 ${paid}/${mine.length} · ${(paid * m.fee).toLocaleString()}원</span></div>
-      <span class="small">'입금했어요'를 누른 사람이 위에 있어요. 은행 내역과 맞으면 눌러서 확인하세요.</span>
+      <span class="small">'입금했어요'를 누른 사람이 위에 있어요. 은행 내역과 맞으면 눌러서 확인해주세요.</span>
       <div class="list">${mine.map((p) => `<div class="item"><span>${esc(nameOf(p.member_id))} <span class="small">${p.amount.toLocaleString()}원</span></span>
-        <button class="btn ${p.status === 'paid' ? 'ghost' : p.status === 'pending' ? '' : 'warn'}" style="height:36px;font-size:13px" data-pay="${p.match_id}|${p.member_id}|${p.status}">${p.status === 'paid' ? '확인 완료 ✓' : p.status === 'pending' ? '입금했대요 → 확인' : '미입금 → 확인'}</button></div>`).join('') || '<span class="small">마감 전이라 아직 매치비가 없어요</span>'}</div></div>`;
+        <button class="btn ${p.status === 'paid' ? 'ghost' : p.status === 'pending' ? '' : 'warn'}" style="height:36px;font-size:13px" data-pay="${p.match_id}|${p.member_id}|${p.status}">${p.status === 'paid' ? '확인 완료 ✓' : p.status === 'pending' ? '입금 요청 · 확인하기' : '미입금 · 확인하기'}</button></div>`).join('') || '<span class="small">마감 전이라 아직 매치비가 없어요</span>'}</div></div>`;
   }
   const owe = {};
   pays.filter((p) => p.status !== 'paid').forEach((p) => { const o = (owe[p.member_id] ??= { n: 0, sum: 0, dates: [] }); o.n++; o.sum += p.amount; if (p.matches) o.dates.push(fmt(p.matches.match_date)); });
