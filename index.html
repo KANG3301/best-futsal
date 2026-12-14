@@ -107,13 +107,15 @@ h1{margin:0;font-size:24px;line-height:1.35;font-weight:700}
 .team span.me{color:var(--lime);font-weight:700}
 .score{font-family:var(--num);font-weight:800;font-size:40px;line-height:1}
 .adminlink{flex:none;white-space:nowrap;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--sub);font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}
+.backbtn{width:40px;height:40px;margin-left:-10px;border:0;border-radius:10px;background:transparent;color:var(--text);display:flex;align-items:center;justify-content:center}
+.backbtn:active{background:var(--card)}
 .center{flex:1;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:14px}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <span class="logo">B.E.S.T<small>풋살</small></span>
+    <div style="display:flex;align-items:center;gap:4px"><button class="backbtn hidden" id="backBtn" aria-label="뒤로 가기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><span class="logo">B.E.S.T<small>풋살</small></span></div>
     <span class="step" id="stepLabel"></span>
   </header>
 
@@ -240,6 +242,7 @@ const st = { members: [], picked: null, mode: null, pin: '', first: '', busy: fa
 function show(id, step = '') {
   ['vLoading', 'vName', 'vPin', 'vDone', 'vWho', 'vAward', 'vHome'].forEach((v) => $(v).classList.toggle('hidden', v !== id));
   $('stepLabel').textContent = step;
+  $('backBtn').classList.toggle('hidden', !(id === 'vPin' || id === 'vWho'));
   window.scrollTo(0, 0);
 }
 let toastTimer;
@@ -352,6 +355,10 @@ async function submitPin() {
   if (st.mode === 'confirm') { setPinText(`${st.picked.name}님,\n사용할 PIN 4자리를 만들어주세요`, res.error || '등록하지 못했어요', true); st.mode = 'register'; }
   else setPinText($('pinTitle').textContent, (res.error || '로그인하지 못했어요') + extra, true);
 }
+$('backBtn').addEventListener('click', () => {
+  if (!$('vPin').classList.contains('hidden') && st.mode === 'login') return openWho();
+  openRegister();
+});
 $('forgotBtn').addEventListener('click', () => $('forgotMsg').classList.toggle('hidden'));
 $('otherBtn').addEventListener('click', openWho);
 $('doneBtn').addEventListener('click', openHome);
