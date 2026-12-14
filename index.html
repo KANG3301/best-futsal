@@ -95,6 +95,18 @@ h1{margin:0;font-size:24px;line-height:1.35;font-weight:700}
 .notice .b{font-size:14px;line-height:1.5;color:#DDE3DE}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:14px;font-weight:600;padding:12px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cat{min-height:56px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
+.cat b{font-size:13px;color:var(--text);font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cat.now{border-color:var(--lime);color:var(--lime)}
+.cat.done b{color:var(--lime)}
+.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.team{border-radius:14px;background:#1B231F;padding:12px;display:flex;flex-direction:column;gap:6px}
+.team h3{margin:0 0 2px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.team span{font-size:14px;color:var(--sub)}
+.team span.me{color:var(--lime);font-weight:700}
+.score{font-family:var(--num);font-weight:800;font-size:40px;line-height:1}
+.adminlink{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--sub);font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}
 .center{flex:1;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:14px}
 </style>
 </head>
@@ -166,23 +178,33 @@ h1{margin:0;font-size:24px;line-height:1.35;font-weight:700}
     <button class="link" id="toRegister" style="align-self:center;color:var(--lime);text-decoration:none">아직 등록 안 했어요 → 처음 등록하기</button>
   </section>
 
+  <!-- 6. 경기 후 평가 (필수) -->
+  <section class="view hidden" id="vAward">
+    <div>
+      <span class="label" id="awardMeta"></span>
+      <h1 id="awardTitle" style="margin-top:6px"></h1>
+      <p class="desc" style="margin-top:6px">투표해야 다음 화면으로 넘어가요 · 누가 뽑았는지는 다른 회원에게 공개되지 않아요</p>
+    </div>
+    <div class="cats" id="awardCats"></div>
+    <div class="names" id="awardGrid"></div>
+    <div class="spacer"></div>
+    <button class="btn" id="awardNext" disabled>선택해주세요</button>
+  </section>
+
   <!-- 5. 홈 -->
   <section class="view hidden" id="vHome" style="padding:0 16px 32px;gap:14px">
-    <p style="margin:0 4px 4px;font-size:22px;font-weight:700" id="hello"></p>
+    <div class="row" style="margin:0 4px 4px">
+      <p style="margin:0;font-size:22px;font-weight:700" id="hello"></p>
+      <a class="adminlink hidden" id="adminLink" href="admin.html">관리</a>
+    </div>
 
     <div class="card" id="matchCard"></div>
 
     <div class="card" id="payCard" style="padding:18px 20px;gap:14px"></div>
 
-    <div class="card" style="flex-direction:row;align-items:center;gap:14px;padding:18px 20px">
-      <div style="width:44px;height:44px;flex:none;border-radius:12px;background:#1F2A16;color:var(--lime);display:flex;align-items:center;justify-content:center">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
-        <span style="font-size:15px;font-weight:700">팀 편성</span>
-        <span class="small">투표 마감 후 공개돼요</span>
-      </div>
-    </div>
+    <div class="card" id="teamCard" style="padding:18px 20px;gap:14px"></div>
+
+    <div class="card hidden" id="lastCard" style="padding:18px 20px;gap:12px"></div>
 
     <div class="notice">
       <span class="t">고정 공지</span>
@@ -216,7 +238,7 @@ const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const st = { members: [], picked: null, mode: null, pin: '', first: '', busy: false, me: null, match: null };
 
 function show(id, step = '') {
-  ['vLoading', 'vName', 'vPin', 'vDone', 'vWho', 'vHome'].forEach((v) => $(v).classList.toggle('hidden', v !== id));
+  ['vLoading', 'vName', 'vPin', 'vDone', 'vWho', 'vAward', 'vHome'].forEach((v) => $(v).classList.toggle('hidden', v !== id));
   $('stepLabel').textContent = step;
   window.scrollTo(0, 0);
 }
@@ -363,10 +385,13 @@ async function openHome() {
   const { data: me } = await sb.from('members').select('id, code, name, is_admin').eq('user_id', session.user.id).maybeSingle();
   if (!me) { await sb.auth.signOut(); return start(); }
   st.me = me;
+  const { data: pend } = await sb.rpc('pending_award');
+  if (pend && pend.length) return openAward(pend[0]);
+  $('adminLink').classList.toggle('hidden', !me.is_admin);
   $('hello').textContent = `${me.name}님, 이번 주도 뛰어볼까요?`;
   $('noticeText').textContent = CONFIG.NOTICE;
   show('vHome');
-  await renderMatch(); await renderPay();
+  await renderMatch(); await Promise.all([renderPay(), renderTeams(), renderLast()]);
 }
 
 async function renderMatch() {
@@ -444,7 +469,7 @@ $('matchCard').addEventListener('click', async (e) => {
   }
   if (error) toast('저장하지 못했어요. 투표가 마감됐을 수 있어요');
   else toast(cur === v ? '응답을 취소했어요' : v === 'in' ? '참석으로 응답했어요' : '불참으로 응답했어요');
-  await renderMatch(); renderPay();
+  await renderMatch(); renderPay(); renderTeams();
 });
 
 async function renderPay() {
@@ -493,6 +518,96 @@ $('payCard').addEventListener('click', async (e) => {
     toast('총무에게 입금 확인을 요청했어요'); renderPay();
   }
 });
+
+
+// ---------------- 경기 후 평가 ----------------
+const CATS = [
+  { k: 'mvp', label: 'MVP', q: '오늘의 MVP는?' },
+  { k: 'attack', label: '공격', q: '공격이 제일 좋았던 사람은?' },
+  { k: 'defense', label: '수비', q: '수비가 제일 좋았던 사람은?' },
+  { k: 'stamina', label: '체력', q: '체력왕은 누구였나요?' },
+];
+const aw = { match: null, players: [], picks: {}, idx: 0 };
+function openAward(p) {
+  aw.match = p; aw.players = p.players || []; aw.picks = {}; aw.idx = 0;
+  const [, mo, d] = p.match_date.split('-');
+  $('awardMeta').textContent = `지난 경기 평가 · ${+mo}.${+d} ${p.venue}`;
+  show('vAward', '1 / 4'); drawAward();
+}
+function drawAward() {
+  const c = CATS[aw.idx];
+  $('awardTitle').textContent = c.q;
+  $('stepLabel').textContent = `${aw.idx + 1} / 4`;
+  $('awardCats').innerHTML = CATS.map((x, i) => {
+    const pick = aw.players.find((p) => p.id === aw.picks[x.k]);
+    return `<button class="cat ${i === aw.idx ? 'now' : ''} ${pick ? 'done' : ''}" data-i="${i}">${x.label}<b>${pick ? esc(pick.name) : '—'}</b></button>`;
+  }).join('');
+  $('awardGrid').innerHTML = aw.players.map((p) =>
+    `<button class="chip ${aw.picks[c.k] === p.id ? 'on' : ''}" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('');
+  const all = CATS.every((x) => aw.picks[x.k]);
+  const b = $('awardNext');
+  if (all) { b.disabled = false; b.textContent = '투표 제출'; }
+  else if (aw.picks[c.k]) { b.disabled = false; b.textContent = '다음'; }
+  else { b.disabled = true; b.textContent = '한 명을 골라주세요'; }
+}
+$('awardCats').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-i]'); if (!b) return; aw.idx = +b.dataset.i; drawAward();
+});
+$('awardGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  aw.picks[CATS[aw.idx].k] = b.dataset.id; drawAward();
+  const next = CATS.findIndex((x) => !aw.picks[x.k]);
+  if (next !== -1) setTimeout(() => { aw.idx = next; drawAward(); }, 260);
+});
+$('awardNext').addEventListener('click', async () => {
+  const next = CATS.findIndex((x) => !aw.picks[x.k]);
+  if (next !== -1) { aw.idx = next; return drawAward(); }
+  const b = $('awardNext'); b.disabled = true; b.textContent = '제출 중…';
+  const { error } = await sb.rpc('submit_awards', { p_match: aw.match.match_id, p_votes: aw.picks });
+  if (error) { toast(error.message || '제출하지 못했어요'); drawAward(); return; }
+  toast('투표 완료! 고마워요'); openHome();
+});
+
+// ---------------- 팀 편성 ----------------
+async function renderTeams() {
+  const box = $('teamCard');
+  const m = st.match;
+  const head = '<div class="row"><span style="font-size:15px;font-weight:700">팀 편성</span>';
+  if (!m) { box.innerHTML = head + '</div><span class="small">경기가 등록되면 보여요</span>'; return; }
+  const { data: rows } = await sb.from('match_teams').select('team, member_id, members(name)').eq('match_id', m.id);
+  if (!rows || !rows.length) {
+    box.innerHTML = head + '<span class="pill gray">19시 공개</span></div><span class="small">투표가 마감되는 19시에 실력과 포지션을 고려해서 자동으로 짜여요</span>';
+    return;
+  }
+  const col = (t) => {
+    const list = rows.filter((r) => r.team === t).sort((a, b) => (a.members?.name || '').localeCompare(b.members?.name || ''));
+    const bib = m.bib_team === t;
+    return `<div class="team"><h3>${t}팀 <span class="pill ${bib ? 'orange' : 'gray'}" style="padding:3px 8px">${bib ? '조끼' : '조끼 없음'}</span></h3>${
+      list.map((r) => `<span class="${r.member_id === st.me.id ? 'me' : ''}">${esc(r.members?.name)}${r.member_id === st.me.id ? ' (나)' : ''}</span>`).join('')}</div>`;
+  };
+  const mine = rows.find((r) => r.member_id === st.me.id);
+  box.innerHTML = head + `<span class="pill lime">${mine ? `나는 ${mine.team}팀${m.bib_team === mine.team ? ' · 조끼' : ''}` : '공개됨'}</span></div><div class="teams">${col('A')}${col('B')}</div>`;
+}
+
+// ---------------- 지난 경기 ----------------
+async function renderLast() {
+  const box = $('lastCard');
+  const { data: m } = await sb.from('matches').select('id, match_date, venue, bib_team')
+    .lt('match_date', todayKST()).neq('status', 'canceled').order('match_date', { ascending: false }).limit(1).maybeSingle();
+  if (!m) { box.classList.add('hidden'); return; }
+  const { data: sum } = await sb.rpc('match_summary', { p_match: m.id });
+  if (!sum || (sum.a + sum.b === 0 && !sum.voters)) { box.classList.add('hidden'); return; }
+  const [, mo, d] = m.match_date.split('-');
+  const top = sum.top || {};
+  const awards = CATS.filter((c) => top[c.k]).map((c) => `<span>${c.label} <b style="color:var(--text)">${esc(top[c.k])}</b></span>`).join('');
+  box.innerHTML = `
+    <div class="row"><span style="font-size:15px;font-weight:700">지난 경기</span><span class="small">${+mo}.${+d} · ${esc(m.venue)}</span></div>
+    <div class="row" style="justify-content:center;gap:18px">
+      <span class="small">A팀</span><span class="score">${sum.a}</span><span class="score" style="color:var(--faint)">:</span><span class="score">${sum.b}</span><span class="small">B팀</span>
+    </div>
+    ${awards ? `<div class="list">${awards}</div>` : ''}`;
+  box.classList.remove('hidden');
+}
 
 $('logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); start(); });
 
