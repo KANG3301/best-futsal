@@ -77,6 +77,17 @@ h1{margin:0;font-size:24px;line-height:1.35;font-weight:700}
 .slot{height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:1px dashed var(--line2);color:#4E5953;overflow:hidden;white-space:nowrap;padding:0 2px}
 .slot.in{background:#26302B;border:0;color:#DDE3DE}
 .slot.me{background:var(--lime);border:0;color:var(--bg)}
+.slot.guest{background:transparent;border:1px solid #5F7230;color:#C9DB8A}
+.guests{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:14px}
+.gchips{display:flex;flex-wrap:wrap;gap:6px}
+.gchip{display:inline-flex;align-items:center;gap:2px;height:38px;border-radius:10px;background:#1D2521;border:1px solid var(--line2);color:var(--sub);font-size:14px;padding:0 4px 0 12px}
+.gchip button{width:34px;height:34px;border-radius:8px;border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1}
+.gform{display:flex;flex-direction:column;gap:10px}
+.gform input{height:48px;border-radius:12px;border:1px solid var(--line2);background:var(--bg2);color:var(--text);padding:0 14px;font-size:16px;font-family:inherit;width:100%}
+.lv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.lv button{height:44px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--sub);font-size:14px;font-weight:600}
+.lv button.on{background:var(--lime);border-color:var(--lime);color:var(--bg)}
+.gtag{font-style:normal;font-size:11px;color:var(--faint);margin-left:4px}
 .small{font-size:13px;color:var(--muted)}
 .vote{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .vbtn{height:52px;border-radius:14px;font-size:16px;font-weight:700;background:transparent}
@@ -460,12 +471,17 @@ async function renderMatch() {
   if (!m) { box.innerHTML = '<span class="label">이번 주 정기전</span><p class="desc">아직 등록된 경기가 없어요</p>'; return; }
 
   const { data: att } = await sb.from('attendances')
-    .select('member_id, response, responded_at, members(name)').eq('match_id', m.id).order('responded_at');
+    .select('member_id, response, responded_at, members(name, status, host_id)').eq('match_id', m.id).order('responded_at');
   const ins = (att || []).filter((a) => a.response === 'in');
   const outs = (att || []).filter((a) => a.response === 'out');
   const mine = (att || []).find((a) => a.member_id === st.me.id);
   st.myVote = mine ? mine.response : null;
   const playing = ins.slice(0, m.capacity), waiting = ins.slice(m.capacity);
+  const isG = (a) => a.members?.status === 'guest';
+  const gAll = ins.filter(isG).length;
+  const myG = ins.filter((a) => isG(a) && a.members?.host_id === st.me.id);
+  st.myGuestsPlaying = playing.filter((a) => isG(a) && a.members?.host_id === st.me.id).length;
+  st.guestsFull = gAll >= GUEST_MAX;
   const open = m.status === 'open' && (!m.vote_deadline || new Date(m.vote_deadline) > new Date());
   const [y, mo, d] = m.match_date.split('-');
   const wd = WEEK[new Date(+y, +mo - 1, +d).getDay()];
@@ -477,14 +493,14 @@ async function renderMatch() {
     const a = playing[i];
     if (!a) return '<div class="slot"></div>';
     const isMe = a.member_id === st.me.id;
-    return `<div class="slot ${isMe ? 'me' : 'in'}">${isMe ? '나' : esc(a.members?.name)}</div>`;
+    return `<div class="slot ${isMe ? 'me' : isG(a) ? 'guest' : 'in'}">${isMe ? '나' : esc(a.members?.name)}</div>`;
   }).join('');
 
   const status = !open ? '투표가 마감됐어요'
     : !mine ? '아직 응답하지 않았어요'
     : mine.response === 'out' ? '불참으로 응답했어요 · 마감 전까지 바꿀 수 있어요'
     : myWait ? `정원이 차서 대기 ${waiting.findIndex((a) => a.member_id === st.me.id) + 1}번이에요`
-    : `참석으로 응답했어요 · 경기 후 매치비 ${m.fee.toLocaleString()}원을 입금해주세요`;
+    : `참석으로 응답했어요 · 경기 후 매치비 ${(m.fee * (1 + st.myGuestsPlaying)).toLocaleString()}원을 입금해주세요${st.myGuestsPlaying ? ` (게스트 ${st.myGuestsPlaying}명 포함)` : ''}`;
 
   box.innerHTML = `
     <div class="row" style="align-items:flex-start">
@@ -501,15 +517,32 @@ async function renderMatch() {
         <span><span class="count">${Math.min(ins.length, m.capacity)}</span><span class="cap"> / ${m.capacity}</span></span>
       </div>
       <div class="slots">${slots}</div>
-      <span class="small">${left > 0 ? `남은 자리 ${left}명` : `정원 마감${waiting.length ? ` · 대기 ${waiting.length}명` : ''}`}${m.vote_deadline ? ' · ' + fmtDeadline(m.vote_deadline) : ''}</span>
-      ${waiting.length ? `<div class="list">${waiting.map((a, i) => `<span>대기${i + 1} ${esc(a.members?.name)}</span>`).join('')}</div>` : ''}
+      <span class="small">${left > 0 ? `남은 자리 ${left}명` : `정원 마감${waiting.length ? ` · 대기 ${waiting.length}명` : ''}`}${gAll ? ` · 게스트 ${gAll}/${GUEST_MAX}` : ''}${m.vote_deadline ? ' · ' + fmtDeadline(m.vote_deadline) : ''}</span>
+      ${waiting.length ? `<div class="list">${waiting.map((a, i) => `<span>대기${i + 1} ${esc(a.members?.name)}${isG(a) ? ' (게스트)' : ''}</span>`).join('')}</div>` : ''}
       ${outs.length ? `<span class="small">불참 ${outs.length}명: ${outs.map((a) => esc(a.members?.name)).join(', ')}</span>` : ''}
     </div>
     <div class="vote">
       <button class="vbtn in ${mine?.response === 'in' ? 'sel' : ''}" data-v="in" ${open ? '' : 'disabled'}>참석</button>
       <button class="vbtn out ${mine?.response === 'out' ? 'sel' : ''}" data-v="out" ${open ? '' : 'disabled'}>불참</button>
     </div>
-    <p style="margin:-6px 0 0;font-size:13px;color:var(--sub);text-align:center">${status}</p>`;
+    <p style="margin:-6px 0 0;font-size:13px;color:var(--sub);text-align:center">${status}</p>
+    ${open && mine?.response === 'in' ? guestBox(m, myG) : ''}`;
+}
+function guestBox(m, myG) {
+  const full = st.guestsFull;
+  const chips = myG.map((a) => `<span class="gchip">${esc(a.members?.name)}<button data-g="del" data-id="${esc(a.member_id)}" aria-label="${esc(a.members?.name)} 게스트 빼기">✕</button></span>`).join('');
+  return `<div class="guests">
+    <div class="row"><span style="font-size:15px;font-weight:700">게스트</span><span class="small">한 경기 최대 ${GUEST_MAX}명</span></div>
+    ${chips ? `<div class="gchips">${chips}</div>` : ''}
+    <button class="ghost" data-g="open" style="width:100%" ${full ? 'disabled' : ''}>${full ? `게스트 자리가 다 찼어요 (${GUEST_MAX}/${GUEST_MAX})` : '+ 게스트 데려가기'}</button>
+    <div class="gform hidden" id="gForm">
+      <input id="gName" placeholder="게스트 이름" maxlength="12" autocomplete="off" aria-label="게스트 이름">
+      <span class="small">게스트 실력은 팀을 나눌 때만 써요</span>
+      <div class="lv" id="gLv">${[1, 2, 3, 4, 5].map((v) => `<button data-g="lv" data-lv="${v}" class="${v === 3 ? 'on' : ''}">${LVL[v]}</button>`).join('')}</div>
+      <button class="btn" data-g="add">게스트 추가</button>
+    </div>
+    <span class="small">게스트 매치비 ${m.fee.toLocaleString()}원은 데려온 사람이 함께 입금해요. 내 참석을 취소하면 게스트도 함께 빠져요.</span>
+  </div>`;
 }
 $('matchCard').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-v]'); if (!b || b.disabled || !st.match) return;
@@ -529,6 +562,29 @@ $('matchCard').addEventListener('click', async (e) => {
   await renderMatch(); renderPay(); renderTeams();
 });
 
+$('matchCard').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-g]'); if (!b || b.disabled || !st.match) return;
+  const act = b.dataset.g;
+  if (act === 'open') { const f = $('gForm'); f.classList.toggle('hidden'); if (!f.classList.contains('hidden')) $('gName').focus(); return; }
+  if (act === 'lv') { $('gLv').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); return; }
+  if (act === 'add') {
+    const name = $('gName').value.trim();
+    if (!name) { toast('게스트 이름을 입력해주세요'); return; }
+    const base = +($('gLv').querySelector('.on')?.dataset.lv || 3);
+    b.disabled = true;
+    const { error } = await sb.rpc('add_guest', { p_match: st.match.id, p_name: name, p_base: base });
+    if (error) { toast(error.message || '추가하지 못했어요'); b.disabled = false; return; }
+    toast(`게스트 ${name}님을 추가했어요`);
+  }
+  if (act === 'del') {
+    b.disabled = true;
+    const { error } = await sb.rpc('remove_guest', { p_guest: b.dataset.id });
+    if (error) { toast(error.message || '빼지 못했어요'); b.disabled = false; return; }
+    toast('게스트를 뺐어요');
+  }
+  await renderMatch(); renderPay(); renderTeams();
+});
+
 async function renderPay() {
   const box = $('payCard');
   const { data: pays } = await sb.from('payments')
@@ -542,9 +598,10 @@ async function renderPay() {
     : pending.length ? '<span class="pill gray">확인 대기</span>'
     : goingNow ? '<span class="pill gray">경기 후 입금</span>'
     : '<span class="pill gray">매치비 없음</span>';
-  const amount = unpaid.length ? total.toLocaleString() + '원' : goingNow ? fee.toLocaleString() + '원' : '0원';
+  const gn = st.myGuestsPlaying || 0;
+  const amount = unpaid.length ? total.toLocaleString() + '원' : goingNow ? (fee * (1 + gn)).toLocaleString() + '원' : '0원';
   const hint = unpaid.length ? '' : pending.length ? '' : goingNow
-    ? '경기가 끝나면 입금해주세요. 19시 투표 마감 후 여기에 \'입금했어요\' 버튼이 생겨요'
+    ? (gn ? `본인 + 게스트 ${gn}명 매치비예요. ` : '') + '경기가 끝나면 입금해주세요. 19시 투표 마감 후 여기에 \'입금했어요\' 버튼이 생겨요'
     : '참석하면 경기당 ' + fee.toLocaleString() + '원이에요';
   box.innerHTML = `
     <div class="row"><span style="font-size:15px;font-weight:700">매치비</span>${pill}</div>
@@ -578,6 +635,8 @@ $('payCard').addEventListener('click', async (e) => {
 
 
 // ---------------- 경기 후 평가 ----------------
+const GUEST_MAX = 6;
+const LVL = ['', '하', '중하', '중', '중상', '상'];
 const CATS = [
   { k: 'mvp', label: 'MVP', q: '오늘의 MVP는?' },
   { k: 'attack', label: '공격', q: '공격이 가장 돋보인 사람은?' },
@@ -631,7 +690,7 @@ async function renderTeams() {
   const m = st.match;
   const head = '<div class="row"><span style="font-size:15px;font-weight:700">팀 편성</span>';
   if (!m) { box.innerHTML = head + '</div><span class="small">경기가 등록되면 여기에 보여요</span>'; return; }
-  const { data: rows } = await sb.from('match_teams').select('team, member_id, members(name)').eq('match_id', m.id);
+  const { data: rows } = await sb.from('match_teams').select('team, member_id, members(name, status)').eq('match_id', m.id);
   if (!rows || !rows.length) {
     box.innerHTML = head + '<span class="pill gray">19시 공개</span></div><span class="small">19시 투표 마감과 함께 실력을 고려해 자동으로 짜여요</span>';
     return;
@@ -640,7 +699,7 @@ async function renderTeams() {
     const list = rows.filter((r) => r.team === t).sort((a, b) => (a.members?.name || '').localeCompare(b.members?.name || ''));
     const bib = m.bib_team === t;
     return `<div class="team"><h3>${t}팀 ${bib ? '<span class="pill orange" style="padding:3px 8px">조끼</span>' : ''}</h3>${
-      list.map((r) => `<span class="${r.member_id === st.me.id ? 'me' : ''}">${esc(r.members?.name)}${r.member_id === st.me.id ? ' (나)' : ''}</span>`).join('')}</div>`;
+      list.map((r) => `<span class="${r.member_id === st.me.id ? 'me' : ''}">${esc(r.members?.name)}${r.member_id === st.me.id ? ' (나)' : ''}${r.members?.status === 'guest' ? '<em class="gtag">게스트</em>' : ''}</span>`).join('')}</div>`;
   };
   const mine = rows.find((r) => r.member_id === st.me.id);
   box.innerHTML = head + `<span class="pill lime">${mine ? `나는 ${mine.team}팀${m.bib_team === mine.team ? ' · 조끼' : ''}` : '팀 공개'}</span></div><div class="teams">${col('A')}${col('B')}</div>`;
