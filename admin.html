@@ -82,6 +82,51 @@ th{color:var(--muted);font-weight:600;font-size:12px}
 <div class="toast" id="toast"></div>
 
 <script>
+// 경기 기록 탭 스탑워치 (새로고침해도 이어짐)
+(() => {
+  const box = document.createElement('div');
+  box.className = 'card hidden'; box.style.textAlign = 'center';
+  box.innerHTML = '<h2>스탑워치</h2><div id="swT" style="font-size:52px;font-weight:800;font-variant-numeric:tabular-nums;margin:8px 0">00:00</div><label class="f">알람 (분, 0은 끄기)<input type="number" id="swMin" min="0" max="120" inputmode="numeric"></label><div class="grid2"><button class="btn" id="swGo">시작</button><button class="btn ghost" id="swReset">초기화</button></div>';
+  document.getElementById('main').before(box);
+  const q = (id) => box.querySelector('#' + id);
+  let st = { base: 0, from: 0 };
+  try { st = JSON.parse(localStorage.getItem('best-sw')) || st; } catch {}
+  let ac = null, min = 10;
+  try { const v = localStorage.getItem('best-sw-min'); if (v !== null) min = +v; } catch {}
+  q('swMin').value = min;
+  q('swMin').onchange = () => { min = Math.max(0, +q('swMin').value || 0); st.rang = false; try { localStorage.setItem('best-sw-min', min); } catch {} save(); };
+  const ring = () => {
+    navigator.vibrate?.([500, 200, 500, 200, 500]);
+    if (!ac) return;
+    ac.resume();
+    for (let i = 0; i < 6; i++) {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.5;
+      o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.5;
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.3);
+    }
+  };
+  const draw = () => {
+    const s = Math.floor((st.base + (st.from ? Date.now() - st.from : 0)) / 1000);
+    q('swT').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    const over = min > 0 && s >= min * 60;
+    q('swT').style.color = over ? '#ff7a45' : '';
+    if (over && st.from && !st.rang) { st.rang = true; save(); ring(); }
+    q('swGo').textContent = st.from ? '일시정지' : st.base ? '계속' : '시작';
+  };
+  const save = () => { try { localStorage.setItem('best-sw', JSON.stringify(st)); } catch {} draw(); };
+  q('swGo').onclick = () => {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (A) { ac = ac || new A(); ac.resume(); }
+    st = st.from ? { ...st, base: st.base + Date.now() - st.from, from: 0 } : { ...st, from: Date.now() };
+    save();
+    if (st.from) navigator.wakeLock?.request('screen').catch(() => {});
+  };
+  q('swReset').onclick = () => { if (st.from || st.base) { st = { base: 0, from: 0 }; save(); } };
+  setInterval(draw, 250); draw();
+  window.swShow = (on) => box.classList.toggle('hidden', !on);
+})();
+</script>
+<script>
 {
 const SUPABASE_URL = 'https://yfzdlrxdejdurirgivfy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_dKyl1qglTTKavrX67H7Bqg_E0LUv_S0';
@@ -364,6 +409,7 @@ async function render() {
   const { data: fresh } = await sb.from('members').select('id, code, name, status, is_admin, user_id, host_id').order('name');
   if (fresh) S.members = fresh;
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.t === S.tab));
+  swShow(S.tab === 'record');
   const fn = { match: renderMatchTab, record: renderRecordTab, pay: renderPayTab, member: renderMemberTab, tier: renderTierTab }[S.tab];
   await fn();
 }
