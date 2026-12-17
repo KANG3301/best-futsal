@@ -787,7 +787,7 @@ async function openRecord() {
         return `<div class="logi"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><b style="font-size:14px">${+mo}.${+d} · ${esc(x.venue)}</b><span class="small">${x.team}팀 · ${x.gf}:${x.ga} ${RES[x.result]}${extra ? ' · ' + extra : ''}</span></div><span class="pill ${resPill(x.result)}">+${pt(x.points)}점</span></div>`;
       }).join('')}</div></div>`;
   }
-  html += '<p class="small" style="margin:0 4px">기록 점수: 출전 3 · 골 2 · 어시 1 · 승 2, 무 1 · 경기 MVP 표 1개당 1 · 공격·수비·체력 표 1개당 0.5</p>';
+  html += '<p class="small" style="margin:0 4px">기록 점수: 출전 5 · 골 1 · 어시 1 (골+어시 최대 6) · 승 2, 무 1 · 경기 MVP 표 1개당 1 · 공격·수비·체력 표 1개당 0.5</p>';
   box.innerHTML = html;
 }
 
@@ -797,16 +797,22 @@ async function openRank() {
   show('vRank');
   const box = $('rankBody'); box.innerHTML = '<p class="desc">불러오는 중…</p>';
   const r = qRange(st.q), mr = monthRange();
-  const [{ data: top }, { data: mine }, { data: race }, { data: hof }] = await Promise.all([
+  const [{ data: top }, { data: mine }, { data: race }, { data: hof }, { data: kings }] = await Promise.all([
     sb.rpc('leaderboard_top', { p_from: r.from, p_to: r.to }),
     sb.rpc('my_record', { p_from: r.from, p_to: r.to }),
     sb.rpc('leaderboard_top', { p_from: mr.from, p_to: mr.to }),
     sb.rpc('hall_of_fame'),
+    sb.rpc('month_kings', { p_from: mr.from, p_to: mr.to }),
   ]);
   const rows = (list) => (list || []).map((x) => `<div class="rankrow"><span class="rn r${x.rnk}">${x.rnk}</span><div style="flex:1;min-width:0"><b style="font-size:15px">${esc(x.name)}</b><div class="small">${x.games}경기 · ${x.goals}골 · ${x.assists}어시</div></div><b style="font-family:var(--num);font-size:22px;white-space:nowrap">${pt(x.points)}<span class="small"> 점</span></b></div>`).join('') || '<p class="desc">아직 기록이 없어요</p>';
   let html = qbar();
-  html += `<div class="card"><div class="row"><span style="font-size:15px;font-weight:700">시즌 TOP 3</span>${mine?.games ? `<span class="pill gray">내 순위 ${mine.rnk}위 · ${pt(mine.points)}점</span>` : ''}</div>${rows(top)}</div>`;
   html += `<div class="card"><div class="row"><span style="font-size:15px;font-weight:700">${mr.m}월 MVP 레이스</span><span class="small">다음 달 1일 자동 선정</span></div>${rows(race)}</div>`;
+  const king = (cat, title, unit) => {
+    const list = (kings || []).filter((x) => x.category === cat);
+    return `<div style="min-width:0;display:flex;flex-direction:column;gap:8px"><b style="font-size:13px;white-space:nowrap">${title}</b>${list.slice(0, 3).map((x) => `<div style="min-width:0"><div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${x.rnk}. ${esc(x.name)}</div><div class="small">${x.value}${unit}</div></div>`).join('') || '<span class="small">기록 없음</span>'}${list.length > 3 ? `<span class="small">외 ${list.length - 3}명</span>` : ''}</div>`;
+  };
+  html += `<div class="card"><span style="font-size:15px;font-weight:700">${mr.m}월 기록왕</span><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${king('goals', '⚽ 득점왕', '골')}${king('assists', '🎯 어시왕', '어시')}${king('attendance', '📅 출결왕', '경기')}</div></div>`;
+  html += `<div class="card"><div class="row"><span style="font-size:15px;font-weight:700">시즌 TOP 3</span>${mine?.games ? `<span class="pill gray">내 순위 ${mine.rnk}위 · ${pt(mine.points)}점</span>` : ''}</div>${rows(top)}</div>`;
   const months = {};
   (hof || []).forEach((a) => { (months[a.month] ??= []).push(a); });
   html += `<div class="card"><span style="font-size:15px;font-weight:700">명예의 전당</span><div class="hof">${Object.entries(months).map(([m, list]) => {
