@@ -133,6 +133,22 @@ const SUPABASE_KEY = 'sb_publishable_dKyl1qglTTKavrX67H7Bqg_E0LUv_S0';
 const VENUES = ['호매실 HM풋살파크', '서수원 팩토리 풋살파크'];
 const LV = ['', '하', '중하', '중', '중상', '상'];
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'best-futsal-auth' } });
+function leagueTable(ev) {
+  const P = { A: { t: 'A', p: 0, gf: 0, ga: 0 }, B: { t: 'B', p: 0, gf: 0, ga: 0 }, C: { t: 'C', p: 0, gf: 0, ga: 0 } };
+  const mx = Math.max(0, ...ev.map((x) => x.quarter || 1));
+  for (let q = 1; q <= mx; q++) {
+    const [h, a] = [['A', 'B'], ['B', 'C'], ['C', 'A']][(q - 1) % 3];
+    const gh = ev.filter((x) => (x.quarter || 1) === q && x.team === h).length;
+    const ga = ev.filter((x) => (x.quarter || 1) === q && x.team === a).length;
+    P[h].gf += gh; P[h].ga += ga; P[a].gf += ga; P[a].ga += gh;
+    if (gh > ga) P[h].p += 3; else if (gh < ga) P[a].p += 3; else { P[h].p++; P[a].p++; }
+  }
+  const L = Object.values(P).sort((x, y) => y.p - x.p || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf);
+  L.forEach((x, i) => { const v = L[i - 1]; x.r = v && v.p === x.p && v.gf - v.ga === x.gf - x.ga && v.gf === x.gf ? v.r : i + 1; });
+  L.flat = L.every((x) => x.p === L[0].p);
+  return L;
+}
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -187,6 +203,7 @@ async function renderMatchTab() {
     <div class="grid2"><label class="f">날짜<input type="date" id="nDate" value="${nd}"></label><label class="f">시작 시간<input type="time" id="nTime" value="${last?.start_time?.slice(0, 5) || ''}"></label></div>
     <label class="f">구장<select id="nVenue">${VENUES.map((v) => `<option ${v === nv ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <div class="grid2"><label class="f">정원<input type="number" id="nCap" value="18"></label><label class="f">매치비<input type="number" id="nFee" value="10000" step="1000"></label></div>
+    <label class="f">경기 방식<select id="nTeams"><option value="2">2팀 (A:B)</option><option value="3">3팀 리그 (A-B, B-C, C-A)</option></select></label>
     <p class="small">직전 경기 기준으로 화요일 HM ↔ 수요일 팩토리를 번갈아 채워뒀어요. 투표는 경기 당일 19:00에 자동 마감되고, 그때 매치비와 팀이 함께 만들어져요.</p>
     <button class="btn" id="nSave">경기 만들기</button></div>`;
   if (!m) { $('main').innerHTML = html; return; }
@@ -229,12 +246,13 @@ async function renderMatchTab() {
     <div class="seg" id="gLv">${[1, 2, 3, 4, 5].map((v) => `<button class="${v === 3 ? 'on' : ''}" data-glv="${v}">${LV[v]}</button>`).join('')}</div>
     <button class="btn" id="gAdd" ${gIn >= GUEST_MAX || !hosts.length || m.status === 'canceled' ? 'disabled' : ''}>${gIn >= GUEST_MAX ? '게스트는 6명까지예요' : '게스트 추가'}</button></div>`;
 
-  const tA = (teams || []).filter((t) => t.team === 'A'), tB = (teams || []).filter((t) => t.team === 'B');
-  const col = (t, list) => `<div class="team"><h3>${t}팀 · ${list.length}명 <span class="pill ${m.bib_team === t ? 'orange' : 'gray'}">${m.bib_team === t ? '조끼' : '조끼 없음'}</span></h3>
-    <div class="chips">${list.map((x) => `<button class="chip" data-move="${x.member_id}" data-to="${t === 'A' ? 'B' : 'A'}">${esc(nameOf(x.member_id))}</button>`).join('')}</div></div>`;
-  html += `<div class="card"><div class="row"><h2>팀 편성</h2><span class="small">${teams?.length ? '이름을 누르면 반대 팀으로 이동' : '19시 마감 때 자동으로 짜여요'}</span></div>
-    ${teams?.length ? `<div class="grid2">${col('A', tA)}${col('B', tB)}</div>` : ''}
-    <div class="grid2"><button class="btn" id="tBuild">${teams?.length ? '다시 섞기' : '지금 팀 짜기'}</button><button class="btn ghost" id="tBib" ${teams?.length ? '' : 'disabled'}>조끼 팀 바꾸기</button></div></div>`;
+  const tc = m.team_count || 2, TN = ['A', 'B', 'C'].slice(0, tc);
+  const col = (t, list) => `<div class="team"><h3>${t}팀 · ${list.length}명 ${tc === 2 ? `<span class="pill ${m.bib_team === t ? 'orange' : 'gray'}">${m.bib_team === t ? '조끼' : '조끼 없음'}</span>` : ''}</h3>
+    <div class="chips">${list.map((x) => `<button class="chip" data-move="${x.member_id}" data-to="${TN[(TN.indexOf(t) + 1) % tc]}">${esc(nameOf(x.member_id))}</button>`).join('')}</div></div>`;
+  html += `<div class="card"><div class="row"><h2>팀 편성</h2><span class="small">${teams?.length ? (tc === 3 ? '이름을 누르면 다음 팀으로 이동' : '이름을 누르면 반대 팀으로 이동') : '19시 마감 때 자동으로 짜여요'}</span></div>
+    <div class="seg" id="tcSeg"><button class="${tc === 2 ? 'on' : ''}" data-tc="2">2팀</button><button class="${tc === 3 ? 'on' : ''}" data-tc="3">3팀 리그</button></div>
+    ${teams?.length ? `<div class="${tc === 3 ? 'grid3' : 'grid2'}">${TN.map((t) => col(t, (teams || []).filter((x) => x.team === t))).join('')}</div>` : ''}
+    <div class="grid2"><button class="btn" id="tBuild">${teams?.length ? '다시 섞기' : '지금 팀 짜기'}</button><button class="btn ghost" id="tBib" ${teams?.length && tc === 2 ? '' : 'disabled'}>조끼 팀 바꾸기</button></div></div>`;
   $('main').innerHTML = html;
   S.noneNames = none.map((x) => x.name);
 }
@@ -245,7 +263,7 @@ $('main').addEventListener('click', async (e) => {
     if (t.id === 'newToggle') $('newCard').classList.toggle('hidden');
     if (t.id === 'nSave') {
       const ds = $('nDate').value; if (!ds) return toast('날짜를 골라주세요');
-      const row = await run(sb.from('matches').insert({ match_date: ds, start_time: $('nTime').value || null, venue: $('nVenue').value, capacity: +$('nCap').value || 18, fee: +$('nFee').value || 10000, vote_deadline: deadlineOf(ds) }).select().single(), '경기를 만들었어요');
+      const row = await run(sb.from('matches').insert({ match_date: ds, start_time: $('nTime').value || null, venue: $('nVenue').value, capacity: +$('nCap').value || 18, fee: +$('nFee').value || 10000, team_count: +$('nTeams').value || 2, vote_deadline: deadlineOf(ds) }).select().single(), '경기를 만들었어요');
       S.matchId = row.id; await loadBase(); render();
     }
     if (t.id === 'eSave') {
@@ -281,6 +299,15 @@ $('main').addEventListener('click', async (e) => {
       await loadBase(); render();
     }
     if (t.id === 'copyNone') { const txt = (S.noneNames || []).map((n) => '@' + n).join(' ') + ' 이번 주 풋살 투표 부탁해요!'; try { await navigator.clipboard.writeText(txt); toast('복사했어요'); } catch { toast(txt); } }
+    if (t.dataset.tc) {
+      const n = +t.dataset.tc;
+      if (n === (m.team_count || 2)) return;
+      if (!armed('tc' + n)) return;
+      await run(sb.from('matches').update({ team_count: n }).eq('id', m.id));
+      const { count } = await sb.from('match_teams').select('member_id', { count: 'exact', head: true }).eq('match_id', m.id);
+      if (count) await run(sb.rpc('build_teams', { p_match: m.id }), `${n}팀으로 다시 짰어요`); else toast(`${n}팀 방식으로 바꿨어요`);
+      await loadBase(); render();
+    }
     if (t.id === 'tBuild') { if (!armed('build')) return; await run(sb.rpc('build_teams', { p_match: m.id }), '팀을 새로 짰어요'); await loadBase(); render(); }
     if (t.id === 'tBib') { await run(sb.from('matches').update({ bib_team: m.bib_team === 'A' ? 'B' : 'A' }).eq('id', m.id), '조끼 팀을 바꿨어요'); await loadBase(); render(); }
     if (t.dataset.move) { await run(sb.from('match_teams').update({ team: t.dataset.to }).eq('match_id', m.id).eq('member_id', t.dataset.move)); render(); }
@@ -343,23 +370,35 @@ async function renderRecordTab() {
   if (!teams?.length) { $('main').innerHTML = html + '<div class="card"><p class="small">팀이 아직 없어요. 경기 탭에서 팀을 먼저 짜주세요.</p></div>'; return; }
   const events = ev || [];
   try { S.quarter = +localStorage.getItem('best-q-' + S.matchId) || 1; } catch {}
-  const tot = (t, q) => events.filter((x) => x.team === t && (!q || x.quarter === q)).length;
-  html += `<div class="card"><div class="row" style="justify-content:center;gap:22px">
+  const tc = m.team_count || 2;
+  const pairOf = (q) => [['A', 'B'], ['B', 'C'], ['C', 'A']][(q - 1) % 3];
+  const tot = (t, q) => events.filter((x) => x.team === t && (!q || (x.quarter || 1) === q)).length;
+  const pair = tc === 3 ? pairOf(S.quarter) : ['A', 'B'];
+  if (tc === 3) {
+    const tb = leagueTable(events);
+    html += `<div class="card"><div class="row" style="justify-content:center;gap:22px"><span class="small">${pair[0]}팀</span><span class="score">${tot(pair[0], S.quarter)}</span><span class="score" style="color:var(--faint)">:</span><span class="score">${tot(pair[1], S.quarter)}</span><span class="small">${pair[1]}팀</span></div>
+      <div class="qs">${[1, 2, 3, 4, 5, 6].map((q) => `<button class="q ${S.quarter === q ? 'on' : ''}" data-q="${q}">${pairOf(q).join('-')}</button>`).join('')}</div>
+      <div class="qs">${[1, 2, 3, 4, 5, 6].map((q) => `<span class="small" style="text-align:center">${tot(pairOf(q)[0], q)}:${tot(pairOf(q)[1], q)}</span>`).join('')}</div>
+      <div class="list">${tb.map((x) => `<div class="item"><span><b>${x.r}위 ${x.t}팀</b> · 승점 ${x.p}</span><span class="small">${x.gf}득 ${x.ga}실 · 개인 +${tb.flat ? 1 : [2, 1, 0][x.r - 1]}</span></div>`).join('')}</div>
+      <span class="small">경기 ${S.quarter}: ${pair[0]}팀 vs ${pair[1]}팀 · 순서 A-B → B-C → C-A 반복</span></div>`;
+  } else {
+    html += `<div class="card"><div class="row" style="justify-content:center;gap:22px">
       <span class="small">A팀${m.bib_team === 'A' ? ' · 조끼' : ''}</span><span class="score">${tot('A')}</span><span class="score" style="color:var(--faint)">:</span><span class="score">${tot('B')}</span><span class="small">B팀${m.bib_team === 'B' ? ' · 조끼' : ''}</span></div>
     <div class="qs">${[1, 2, 3, 4, 5, 6].map((q) => `<button class="q ${S.quarter === q ? 'on' : ''}" data-q="${q}">Q${q}</button>`).join('')}</div>
     <div class="qs">${[1, 2, 3, 4, 5, 6].map((q) => `<span class="small" style="text-align:center">${tot('A', q)}:${tot('B', q)}</span>`).join('')}</div></div>`;
-
+  }
+  const QL = tc === 3 ? `경기 ${S.quarter}` : `Q${S.quarter}`;
   const team = (t) => teams.filter((x) => x.team === t).map((x) => x.member_id).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   if (!S.scorer) {
-    html += `<div class="card"><div class="hint">Q${S.quarter} · 골 넣은 사람을 누르세요</div><div class="grid2">${['A', 'B'].map((t) => `<div class="team"><h3>${t}팀</h3><div class="chips">${team(t).map((id) => `<button class="chip" data-scorer="${id}" data-team="${t}">${esc(nameOf(id))}</button>`).join('')}<button class="chip dim" data-og="${t}">기타 득점</button></div></div>`).join('')}</div></div>`;
+    html += `<div class="card"><div class="hint">${QL} · 골 넣은 사람을 누르세요</div><div class="grid2">${pair.map((t) => `<div class="team"><h3>${t}팀</h3><div class="chips">${team(t).map((id) => `<button class="chip" data-scorer="${id}" data-team="${t}">${esc(nameOf(id))}</button>`).join('')}<button class="chip dim" data-og="${t}">기타 득점</button></div></div>`).join('')}</div></div>`;
   } else {
     const mates = team(S.scorer.team).filter((id) => id !== S.scorer.id);
-    html += `<div class="card"><div class="hint">Q${S.quarter} · ${S.scorer.id ? esc(nameOf(S.scorer.id)) + ' 골!' : S.scorer.team + '팀 득점!'} 어시스트는 누구예요?</div>
+    html += `<div class="card"><div class="hint">${QL} · ${S.scorer.id ? esc(nameOf(S.scorer.id)) + ' 골!' : S.scorer.team + '팀 득점!'} 어시스트는 누구예요?</div>
       <div class="chips">${mates.map((id) => `<button class="chip" data-assist="${id}">${esc(nameOf(id))}</button>`).join('')}<button class="chip sel" data-assist="">어시스트 없음</button></div>
       <button class="btn ghost" id="cancelScorer">취소</button></div>`;
   }
-  const qev = events.filter((x) => x.quarter === S.quarter).reverse();
-  html += `<div class="card"><h2>Q${S.quarter} 기록</h2><div class="list">${qev.map((x) => `<div class="item"><span>${x.team}팀 · <b>${x.scorer_id ? esc(nameOf(x.scorer_id)) : '기타'}</b>${x.assist_id ? ` <span class="small">(어시 ${esc(nameOf(x.assist_id))})</span>` : ''}</span><button class="btn ghost" style="height:40px;font-size:13px" data-delev="${x.id}">삭제</button></div>`).join('') || '<span class="small">아직 기록이 없어요</span>'}</div></div>`;
+  const qev = events.filter((x) => (x.quarter || 1) === S.quarter).reverse();
+  html += `<div class="card"><h2>${QL} 기록</h2><div class="list">${qev.map((x) => `<div class="item"><span>${x.team}팀 · <b>${x.scorer_id ? esc(nameOf(x.scorer_id)) : '기타'}</b>${x.assist_id ? ` <span class="small">(어시 ${esc(nameOf(x.assist_id))})</span>` : ''}</span><button class="btn ghost" style="height:40px;font-size:13px" data-delev="${x.id}">삭제</button></div>`).join('') || '<span class="small">아직 기록이 없어요</span>'}</div></div>`;
 
   const st = {};
   events.forEach((x) => { if (x.scorer_id) (st[x.scorer_id] ??= { g: 0, a: 0 }).g++; if (x.assist_id) (st[x.assist_id] ??= { g: 0, a: 0 }).a++; });

@@ -286,6 +286,21 @@ const CONFIG = {
 };
 // ===================================================================
 
+function leagueTable(ev) {
+  const P = { A: { t: 'A', p: 0, gf: 0, ga: 0 }, B: { t: 'B', p: 0, gf: 0, ga: 0 }, C: { t: 'C', p: 0, gf: 0, ga: 0 } };
+  const mx = Math.max(0, ...ev.map((x) => x.quarter || 1));
+  for (let q = 1; q <= mx; q++) {
+    const [h, a] = [['A', 'B'], ['B', 'C'], ['C', 'A']][(q - 1) % 3];
+    const gh = ev.filter((x) => (x.quarter || 1) === q && x.team === h).length;
+    const ga = ev.filter((x) => (x.quarter || 1) === q && x.team === a).length;
+    P[h].gf += gh; P[h].ga += ga; P[a].gf += ga; P[a].ga += gh;
+    if (gh > ga) P[h].p += 3; else if (gh < ga) P[a].p += 3; else { P[h].p++; P[a].p++; }
+  }
+  const L = Object.values(P).sort((x, y) => y.p - x.p || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf);
+  L.forEach((x, i) => { const v = L[i - 1]; x.r = v && v.p === x.p && v.gf - v.ga === x.gf - x.ga && v.gf === x.gf ? v.r : i + 1; });
+  L.flat = L.every((x) => x.p === L[0].p);
+  return L;
+}
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'best-futsal-auth' },
 });
@@ -695,32 +710,38 @@ async function renderTeams() {
     box.innerHTML = head + '<span class="pill gray">19시 공개</span></div><span class="small">19시 투표 마감과 함께 실력을 고려해 자동으로 짜여요</span>';
     return;
   }
+  const tc = m.team_count || 2;
   const col = (t) => {
     const list = rows.filter((r) => r.team === t).sort((a, b) => (a.members?.name || '').localeCompare(b.members?.name || ''));
-    const bib = m.bib_team === t;
+    const bib = tc === 2 && m.bib_team === t;
     return `<div class="team"><h3>${t}팀 ${bib ? '<span class="pill orange" style="padding:3px 8px">조끼</span>' : ''}</h3>${
       list.map((r) => `<span class="${r.member_id === st.me.id ? 'me' : ''}">${esc(r.members?.name)}${r.member_id === st.me.id ? ' (나)' : ''}${r.members?.status === 'guest' ? '<em class="gtag">게스트</em>' : ''}</span>`).join('')}</div>`;
   };
   const mine = rows.find((r) => r.member_id === st.me.id);
-  box.innerHTML = head + `<span class="pill lime">${mine ? `나는 ${mine.team}팀${m.bib_team === mine.team ? ' · 조끼' : ''}` : '팀 공개'}</span></div><div class="teams">${col('A')}${col('B')}</div>`;
+  box.innerHTML = head + `<span class="pill lime">${mine ? `나는 ${mine.team}팀${tc === 2 && m.bib_team === mine.team ? ' · 조끼' : ''}` : '팀 공개'}</span></div><div class="teams" style="grid-template-columns:repeat(${tc},minmax(0,1fr))">${['A', 'B', 'C'].slice(0, tc).map((t) => col(t)).join('')}</div>${tc === 3 ? '<span class="small">리그전 · A-B → B-C → C-A 순서로 돌아가며 해요</span>' : ''}`;
 }
 
 // ---------------- 지난 경기 ----------------
 async function renderLast() {
   const box = $('lastCard');
-  const { data: m } = await sb.from('matches').select('id, match_date, venue, bib_team')
+  const { data: m } = await sb.from('matches').select('id, match_date, venue, bib_team, team_count')
     .lt('match_date', todayKST()).neq('status', 'canceled').order('match_date', { ascending: false }).limit(1).maybeSingle();
   if (!m) { box.classList.add('hidden'); return; }
   const { data: sum } = await sb.rpc('match_summary', { p_match: m.id });
-  if (!sum || (sum.a + sum.b === 0 && !sum.voters)) { box.classList.add('hidden'); return; }
+  let table = null;
+  if (m.team_count === 3) {
+    const { data: ev } = await sb.from('match_events').select('team, quarter').eq('match_id', m.id);
+    if (ev?.length) table = leagueTable(ev);
+  }
+  if (!sum || (!table && sum.a + sum.b === 0 && !sum.voters)) { box.classList.add('hidden'); return; }
   const [, mo, d] = m.match_date.split('-');
   const top = sum.top || {};
   const awards = CATS.filter((c) => top[c.k]).map((c) => `<span>${c.label} <b style="color:var(--text)">${esc(top[c.k])}</b></span>`).join('');
   box.innerHTML = `
     <div class="row"><span style="font-size:15px;font-weight:700">지난 경기</span><span class="small">${+mo}.${+d} · ${esc(m.venue)}</span></div>
-    <div class="row" style="justify-content:center;gap:18px">
+    ${table ? `<div class="row" style="justify-content:center;gap:14px;flex-wrap:wrap">${table.map((x) => `<span class="small">${x.r}위 <b style="color:var(--text)">${x.t}팀</b> 승점 ${x.p}</span>`).join('')}</div>` : `<div class="row" style="justify-content:center;gap:18px">
       <span class="small">A팀</span><span class="score">${sum.a}</span><span class="score" style="color:var(--faint)">:</span><span class="score">${sum.b}</span><span class="small">B팀</span>
-    </div>
+    </div>`}
     ${awards ? `<div class="list">${awards}</div>` : ''}`;
   box.classList.remove('hidden');
 }
@@ -741,11 +762,12 @@ function monthRange() {
   return { from: `${y}-${pad2(m)}-01`, to: `${y}-${pad2(m)}-${pad2(last)}`, m };
 }
 const pt = (v) => (Math.round(Number(v || 0) * 10) / 10).toLocaleString();
+const isFirstQ = () => st.q.y < 2026 || (st.q.y === 2026 && st.q.q <= 3);
 const isNowQ = () => st.q.y === nowQ.y && st.q.q === nowQ.q;
 function shiftQ(d) { let { y, q } = st.q; q += d; if (q < 0) { q = 3; y--; } if (q > 3) { q = 0; y++; } st.q = { y, q }; }
 function qbar() {
   const r = qRange(st.q);
-  return `<div class="qbar"><button data-qm="-1" aria-label="이전 시즌">‹</button><div><b>${r.label}</b><span>${r.sub}</span></div><button data-qm="1" aria-label="다음 시즌" ${isNowQ() ? 'disabled' : ''}>›</button></div>`;
+  return `<div class="qbar"><button data-qm="-1" aria-label="이전 시즌" ${isFirstQ() ? 'disabled style="visibility:hidden"' : ''}>‹</button><div><b>${r.label}</b><span>${r.sub}</span></div><button data-qm="1" aria-label="다음 시즌" ${isNowQ() ? 'disabled' : ''}>›</button></div>`;
 }
 const RES = { W: '승', D: '무', L: '패' };
 const resPill = (x) => (x === 'W' ? 'lime' : x === 'L' ? 'orange' : 'gray');
@@ -809,7 +831,8 @@ async function openRank() {
   html += `<div class="card"><div class="row"><span style="font-size:15px;font-weight:700">${mr.m}월 MVP 레이스</span><span class="small">다음 달 1일 자동 선정</span></div>${rows(race)}</div>`;
   const king = (cat, title, unit) => {
     const list = (kings || []).filter((x) => x.category === cat);
-    return `<div style="min-width:0;display:flex;flex-direction:column;gap:8px"><b style="font-size:13px;white-space:nowrap">${title}</b>${list.slice(0, 3).map((x) => `<div style="min-width:0"><div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${x.rnk}. ${esc(x.name)}</div><div class="small">${x.value}${unit}</div></div>`).join('') || '<span class="small">기록 없음</span>'}${list.length > 3 ? `<span class="small">외 ${list.length - 3}명</span>` : ''}</div>`;
+    const groups = [...new Set(list.map((x) => x.rnk))].map((r) => ({ r, v: list.find((x) => x.rnk === r).value, names: list.filter((x) => x.rnk === r).map((x) => esc(x.name)).join(', ') }));
+    return `<div style="min-width:0;display:flex;flex-direction:column;gap:8px"><b style="font-size:13px;white-space:nowrap">${title}</b>${groups.map((g) => `<div style="min-width:0"><div style="font-size:13px;overflow-wrap:anywhere">${g.r}. ${g.names}</div><div class="small">${g.v}${unit}</div></div>`).join('') || '<span class="small">기록 없음</span>'}</div>`;
   };
   html += `<div class="card"><span style="font-size:15px;font-weight:700">${mr.m}월 기록왕</span><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${king('goals', '⚽ 득점왕', '골')}${king('assists', '🎯 어시왕', '어시')}${king('attendance', '📅 출결왕', '경기')}</div></div>`;
   html += `<div class="card"><div class="row"><span style="font-size:15px;font-weight:700">시즌 TOP 3</span>${mine?.games ? `<span class="pill gray">내 순위 ${mine.rnk}위 · ${pt(mine.points)}점</span>` : ''}</div>${rows(top)}</div>`;
