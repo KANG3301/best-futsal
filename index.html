@@ -282,7 +282,7 @@ const CONFIG = {
   SUPABASE_URL: 'https://yfzdlrxdejdurirgivfy.supabase.co',
   SUPABASE_KEY: 'sb_publishable_dKyl1qglTTKavrX67H7Bqg_E0LUv_S0', // 공개용 키 (브라우저에 넣어도 안전)
   BANK: '카카오뱅크 3333-39-2475023',                               // 매치비 입금 계좌
-  NOTICE: '정기전은 화요일 호매실 HM풋살파크, 수요일 서수원 팩토리 풋살파크에서 격주로 번갈아 열려요. 구장 예약 상황에 따라 요일과 장소가 바뀔 수 있어요.',
+  NOTICE: '정기전은 매주 화요일, 호매실 HM풋살파크와 서수원 팩토리 풋살파크에서 번갈아 열려요. 구장 예약 상황에 따라 요일과 장소가 바뀔 수 있어요.',
 };
 // ===================================================================
 
@@ -776,15 +776,17 @@ async function openRecord() {
   show('vRecord');
   const box = $('recordBody'); box.innerHTML = '<p class="desc">불러오는 중…</p>';
   const r = qRange(st.q);
-  const [{ data: rec }, { data: log }, { data: stk }] = await Promise.all([
+  const [{ data: rec }, { data: log }, { data: stk }, { data: tr }] = await Promise.all([
     sb.rpc('my_record', { p_from: r.from, p_to: r.to }),
     sb.rpc('my_match_log', { p_from: r.from, p_to: r.to }),
     sb.rpc('my_streak'),
+    sb.rpc('my_tier'),
   ]);
+  const tier = tr && tr[0];
   const s = (stk && stk[0]) || { current_streak: 0, best_streak: 0 };
   const g = rec?.games || 0;
   let html = qbar();
-  html += `<div class="card"><div class="row"><span style="font-size:15px;font-weight:700">기록 점수</span>${g ? `<span class="pill lime">${rec.rnk}위 / ${rec.ranked}명</span>` : ''}</div>
+  html += `<div class="card"><div class="row"><span style="font-size:15px;font-weight:700">기록 점수 <span class="small">(랭킹)</span></span>${g ? `<span class="pill lime">${rec.rnk}위 / ${rec.ranked}명</span>` : ''}</div>
     <div class="row" style="align-items:baseline;justify-content:flex-start;gap:6px"><span class="big">${pt(rec?.points)}</span><span class="small">점</span></div>
     ${g ? `<div class="stats">
       <div class="stat"><b>${g}</b><span>출전</span></div>
@@ -794,6 +796,11 @@ async function openRecord() {
       <div class="stat"><b>${Math.round((rec.wins / g) * 100)}%</b><span>승률</span></div>
       <div class="stat"><b>${rec.mvp_votes}</b><span>MVP 표</span></div>
     </div>` : '<p class="desc">이번 시즌에 뛴 경기가 아직 없어요</p>'}</div>`;
+  if (tier) {
+    html += `<div class="card"><div class="row"><span style="font-size:15px;font-weight:700">티어 점수 <span class="small">(팀 편성용)</span></span><span class="pill lime">${tier.tier}</span></div>
+      <div class="row" style="align-items:baseline;justify-content:flex-start;gap:6px"><span class="big">${Number(tier.score).toFixed(1)}</span><span class="small">/ 10점</span></div>
+      <p class="small" style="margin:0">${tier.games ? `최근 ${Math.min(tier.games, 8)}경기 기록이 반영돼 있어요. ` : '아직 경기 기록이 없어서 처음 정해진 등급이 반영돼 있어요. '}팀을 짤 때 실력이 비슷하게 나뉘도록 쓰는 점수예요. 경기마다 조금씩 바뀌어요.</p></div>`;
+  }
   html += `<div class="card" style="flex-direction:row;align-items:center;gap:14px;padding:16px 20px">
     <div style="width:44px;height:44px;flex:none;border-radius:12px;background:var(--orangeBg);color:var(--orange);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 3.4 5 5.4 5 10a5 5 0 0 1-10 0c0-2.4 1.4-4 2.5-5 0 2 1 3 2 3 0-3-1-5.6.5-8z"/></svg></div>
     <div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:15px;font-weight:700">${s.current_streak ? `${s.current_streak}경기 연속 출전 중` : '연속 출전 기록이 아직 없어요'}</span><span class="small">최장 ${s.best_streak}경기 · 실제로 열린 정기전 기준</span></div></div>`;
